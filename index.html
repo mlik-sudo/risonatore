@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F4F1EA" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Risonatore" />
+  <title>Risonatore — Résonance des flux · Espace pour la vie</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/icon.svg" />
+  <link rel="stylesheet" href="./styles/risonatore.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Floating translucent top chrome -->
+    <header class="top-bar" role="banner">
+      <div class="top-bar-inner">
+        <div class="brand-block">
+          <h1 class="brand-title">Risonatore</h1>
+          <span class="brand-sub" id="shiftDateLabel"></span>
+        </div>
+
+        <div class="top-controls">
+          <label class="sr-only" for="museumSelect">Musée actif</label>
+          <select id="museumSelect" class="museum-select" aria-label="Musée actif">
+            <option value="biodome">Biodôme</option>
+            <option value="planetarium">Planétarium</option>
+            <option value="insectarium">Insectarium</option>
+            <option value="jardin-botanique">Jardin botanique</option>
+            <option value="biosphere">Biosphère</option>
+            <option value="all">5 musées</option>
+          </select>
+
+          <div class="segmented" role="group" aria-label="Mode de poste">
+            <button type="button" class="seg-btn is-active" data-station="caisse" aria-pressed="true">Caisse</button>
+            <button type="button" class="seg-btn" data-station="scan" aria-pressed="false">Scan</button>
+          </div>
+
+          <button type="button" id="openSettingsBtn" class="icon-btn" aria-label="Réglages">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="main-content" id="mainContent">
+      <!-- TAB 1: COMPTOIR -->
+      <section id="view-comptoir" class="tab-view is-active" aria-label="Comptoir et registre du jour"></section>
+
+      <!-- TAB 2: BASSIN (Preview wired to live Tranche 1 state; full Canvas in Tranche 3) -->
+      <section id="view-bassin" class="tab-view" aria-label="Bassin vivant"></section>
+
+      <!-- TAB 3: MIROIR (Preview wired to private store; interactive watercolor in Tranche 3) -->
+      <section id="view-miroir" class="tab-view" aria-label="Miroir Émotionnel"></section>
+    </main>
+
+    <!-- Bottom Tab Bar (Thumb Zone) -->
+    <nav class="tab-bar" role="tablist" aria-label="Navigation principale">
+      <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab="comptoir">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+          <path d="M7 8h10M7 12h6M7 16h4"></path>
+        </svg>
+        <span>Comptoir</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="bassin">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 12c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0"></path>
+          <path d="M2 17c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0" opacity="0.6"></path>
+          <circle cx="15" cy="7" r="2.5"></circle>
+        </svg>
+        <span>Bassin</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="miroir">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8"></circle>
+          <circle cx="9.5" cy="10.5" r="2" opacity="0.55"></circle>
+          <circle cx="14.5" cy="13.5" r="2.5" opacity="0.35"></circle>
+        </svg>
+        <span>Miroir</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Calculator / Group Sheet Modal -->
+  <div id="sheetOverlay" class="sheet-overlay" hidden>
+    <div id="groupSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div>
+  </div>
+
+  <!-- Settings / Shift Summary Drawer -->
+  <div id="drawerOverlay" class="sheet-overlay" hidden>
+    <div id="drawerSheet" class="sheet sheet-compact" role="dialog" aria-modal="true" aria-labelledby="drawerTitle"></div>
+  </div>
+
+  <!-- Gentle 4s Post-Billing Emotion Hinge Ribbon (optional, fades silently) -->
+  <div id="hingeRibbon" class="hinge-ribbon" hidden></div>
+
+  <!-- Fullscreen Ambient Pond Standby / Watercolor Gallery -->
+  <div id="fullscreenOverlay" class="fullscreen-overlay" hidden></div>
+
+  <!-- Calm Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./src/ui/app.js"></script>
+</body>
+</html>

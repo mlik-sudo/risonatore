@@ -1,0 +1,131 @@
+{
+  "schemaVersion": "1.0.0",
+  "rulesYear": 2025,
+  "lastVerified": "2026-12-27",
+  "notes": "Paramètres métier EPLV isolés pour mise à jour annuelle en janvier. Aucun calcul de facture en dollars (géré par Galaxy).",
+  "thresholds": {
+    "standardGroupMinPaying": 15,
+    "specialNeedsMinPaying": 10,
+    "singlePaymentRequired": true
+  },
+  "ratios": {
+    "standardGroupDivisor": 21,
+    "cdjVilleDivisor": 11,
+    "cdjVilleDivisorOptions": [11, 10],
+    "maxGroupGratuities": null
+  },
+  "functionalGratuities": {
+    "busDriverPerBus": 1,
+    "busDriverEligibleGroupTypes": [
+      "TourOperateur",
+      "GroupeScolaire",
+      "Autres",
+      "CDJ_Ville",
+      "CDJ_HorsVille",
+      "BesoinsParticuliers",
+      "Groupe_0_4_payant"
+    ],
+    "teacherPerClassForDirectSchool": 1,
+    "teacherExcludedForTourOperator": true,
+    "guidePerBusForTourOperator": 1,
+    "specialNeedsCompanionRatio": 1
+  },
+  "defaultCascadeOrder": [
+    "adultes",
+    "aines",
+    "etudiants",
+    "enfants517",
+    "enfants04Payants"
+  ],
+  "serviceFee04": {
+    "informativeAmountCad": 4.0,
+    "chargedOncePerReservation": true,
+    "countsAsPayingForThresholdAndRatio": true,
+    "applicableCases": [
+      "spectacle_planetarium",
+      "theatre_automne_jardin",
+      "salle_diner",
+      "vestiaire"
+    ],
+    "summerNoLunchRoomsFromMMDD": "06-24"
+  },
+  "informativeSpecialRates": {
+    "cdjVilleFlatCad2025": 3.75
+  },
+  "galaxyAlerts": {
+    "recommendUniqueTicketMinQty": 5,
+    "enableMultiSiteXtraFromSiteIndex": 2,
+    "requireBlindInvoiceForTP": true,
+    "alwaysBlindInvoiceKeywords": [
+      "promotions zone",
+      "promotions zones",
+      "worldstrides",
+      "jumpstreet",
+      "brightspark",
+      "edutravel",
+      "educatours",
+      "éducatours"
+    ],
+    "firstNationsFreeMuseumsOnly": ["jardin-botanique"],
+    "firstNationsRequiresAllStatusCards": true,
+    "yearRolloverPopupMonths": [1, 2, 3, 4, 5, 6]
+  },
+  "museums": {
+    "biodome": {
+      "label": "Biodôme",
+      "defaultVisitDurationMin": 75,
+      "workshopDurationMin": 75,
+      "waveCapacityWarning": 160,
+      "masterKeywords": ["biodôme", "biodome", "bio_"]
+    },
+    "planetarium": {
+      "label": "Planétarium",
+      "defaultVisitDurationMin": 60,
+      "theaters": {
+        "voie_lactee": { "label": "Théâtre de la Voie lactée", "seats": 172 },
+        "chaos": { "label": "Théâtre du Chaos", "seats": 96 }
+      },
+      "masterKeywords": ["planétarium", "planetarium", "voie lactée", "voie lactee", "chaos", "pla_"]
+    },
+    "insectarium": {
+      "label": "Insectarium",
+      "defaultVisitDurationMin": 60,
+      "waveCapacityWarning": 50,
+      "masterKeywords": ["insectarium", "insecto"]
+    },
+    "jardin-botanique": {
+      "label": "Jardin botanique",
+      "defaultVisitDurationMin": 90,
+      "workshopDurationMin": 60,
+      "waveCapacityWarning": 150,
+      "masterKeywords": ["jardin botanique", "jardin", "serres"]
+    },
+    "biosphere": {
+      "label": "Biosphère",
+      "defaultVisitDurationMin": 75,
+      "waveCapacityWarning": 100,
+      "masterKeywords": ["biosphère", "biosphere", "sph_"]
+    }
+  },
+  "lunchRooms": {
+    "B1": { "label": "Bio Poly B1", "capacityConservative": 160, "capacityMax": 174 },
+    "B5": { "label": "Bio B5", "capacityConservative": 80, "capacityMax": 90 },
+    "P11": { "label": "Planétarium P11", "capacityConservative": 48, "capacityMax": 48 },
+    "P12": { "label": "Planétarium P12", "capacityConservative": 48, "capacityMax": 48 },
+    "P13": { "label": "Planétarium P13", "capacityConservative": 48, "capacityMax": 48 },
+    "P14": { "label": "Planétarium P14", "capacityConservative": 120, "capacityMax": 120 },
+    "tisse_serre": { "label": "Salle Tissé Serré", "capacityConservative": 75, "capacityMax": 75 }
+  },
+  "masterParsing": {
+    "internalBlockKeywords": [
+      "réservation interne",
+      "reservation interne",
+      "bloqués pour",
+      "bloques pour"
+    ],
+    "preCheckinKeywords": [
+      "accueil et enregistrement obligatoire"
+    ],
+    "nextActivityExitBufferMin": 15
+  }
+}

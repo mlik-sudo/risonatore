@@ -1,0 +1,19 @@
+{
+  "name": "Risonatore — Résonance des flux",
+  "short_name": "Risonatore",
+  "description": "Instrument calme d’accueil, calcul de gratuités et flux groupes — Espace pour la vie Montréal",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F1EA",
+  "theme_color": "#F4F1EA",
+  "lang": "fr-CA",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

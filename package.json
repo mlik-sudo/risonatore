@@ -1,0 +1,13 @@
+{
+  "name": "risonatore",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Risonatore — Résonance des flux (Espace pour la vie Montréal)",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

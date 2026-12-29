@@ -1,0 +1,10 @@
+.DS_Store
+node_modules/
+dist/
+coverage/
+.env*
+*.real.*
+fixtures/private/
+*.local.pdf
+*.local.jpg
+*.local.png
