@@ -28,9 +28,10 @@ function formatMinHHMM(min) {
   return `${h} h ${String(m).padStart(2, '0')}`;
 }
 
-function buildSmoothBezierPath(coords) {
+function buildSmoothBezierPath(coords, minY, maxY) {
   if (!coords || coords.length === 0) return '';
   if (coords.length === 1) return `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  const clampY = (y) => Math.max(minY, Math.min(maxY, y));
   let d = `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
   for (let i = 0; i < coords.length - 1; i++) {
     const p0 = coords[Math.max(0, i - 1)];
@@ -38,9 +39,9 @@ function buildSmoothBezierPath(coords) {
     const p2 = coords[i + 1];
     const p3 = coords[Math.min(coords.length - 1, i + 2)];
     const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
-    const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const cp1y = clampY(p1[1] + (p2[1] - p0[1]) / 6);
     const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
-    const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+    const cp2y = clampY(p2[1] - (p3[1] - p1[1]) / 6);
     d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
   }
   return d;
@@ -70,9 +71,9 @@ function renderDualCurveSvg(points, currentMin) {
   const realCoords = points.map((p) => [xOf(p.min), yOf(p.real)]);
   const echoCoords = points.map((p) => [xOf(p.min), Math.min(baseY, yOf(p.real * 0.65))]);
 
-  const masterPath = buildSmoothBezierPath(masterCoords);
-  const realPath = buildSmoothBezierPath(realCoords);
-  const echoPath = buildSmoothBezierPath(echoCoords);
+  const masterPath = buildSmoothBezierPath(masterCoords, padT, baseY);
+  const realPath = buildSmoothBezierPath(realCoords, padT, baseY);
+  const echoPath = buildSmoothBezierPath(echoCoords, padT, baseY);
 
   const firstX = xOf(points[0].min).toFixed(1);
   const lastX = xOf(points[points.length - 1].min).toFixed(1);
@@ -527,7 +528,8 @@ export function renderBassinView(container, state, handlers) {
                 return `
                   <button type="button" class="aquarium-group-row ${selectedFishId === g.id ? 'is-selected' : ''}" data-pond-group="${escapeHtml(g.id)}">
                     <span class="pond-dot" style="background:${dotColor}"></span>
-                    <span class="aquarium-group-row-text">${escapeHtml(g.nom)} · <strong class="tabular">${g.n}</strong></span>
+                    <span class="aquarium-group-row-text">${escapeHtml(g.nom)}</span>
+                    <strong class="aquarium-group-row-count tabular">${g.n}</strong>
                   </button>
                 `;
               })
