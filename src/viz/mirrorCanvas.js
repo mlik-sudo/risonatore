@@ -1,12 +1,12 @@
 // ============================================================================
 // RISONATORE — Toile aquarelle sur papier coton (Miroir Émotionnel · 9 h – 17 h)
-// Utilise le même pinceau aquarelle humide sur humide que le Mandala (`watercolorBrush.js`) :
-// - Bords doux et ondulés (zéro dentelure, zéro facette)
-// - Trait qui s'affine aux extrémités, couleurs riches (poches concentrées / transparence)
-// - Fusion humide quand deux couleurs se touchent (jamais noir)
-// - Taches compactes proches de leur heure ; répartition verticale si même moment
-// - Ne peint JAMAIS les heures à venir ni les heures sans note (papier blanc)
-// - Étalement doux d'une nouvelle trace en 1 seconde (1000 ms), puis fixe
+// - Chaque trace est une goutte d'aquarelle ronde et irrégulière, unique,
+//   avec un bord légèrement plus dense et grain du papier coton.
+// - « Intense » est nettement plus grande et plus colorée que « Léger ».
+// - Fusion humide lumineuse quand plusieurs couleurs se croisent (jamais gris).
+// - Taches compactes proches de leur heure ; répartition verticale si même moment.
+// - Ne peint JAMAIS les heures à venir ni les heures sans note (papier blanc).
+// - Étalement doux d'une nouvelle goutte en 1 seconde (1000 ms), puis fixe.
 // ============================================================================
 
 import { getEmotionMeta } from './fluxEngine.js';
@@ -14,8 +14,7 @@ import {
   WATERCOLOR_PALETTE,
   mulberry32,
   getCottonPaperCanvas,
-  buildWatercolorSpine,
-  renderWetStrokeWash,
+  renderWatercolorDropWash,
   fuseWetWashOntoPigmentCanvas
 } from './watercolorBrush.js';
 
@@ -156,7 +155,7 @@ function assignVerticalPositions(drops) {
       map.set(d.id, pal ? pal.yBand : 0.48);
     } else {
       const top = k === 2 ? 0.30 : 0.19;
-      const bot = k === 2 ? 0.68 : 0.79;
+      const bot = k === 2 ? 0.70 : 0.79;
       cluster.forEach((d, i) => {
         const frac = i / (k - 1);
         map.set(d.id, top + frac * (bot - top));
@@ -168,55 +167,35 @@ function assignVerticalPositions(drops) {
 }
 
 /**
- * Generates a natural short hand-painted watercolor brush gesture centered tightly on the note's hour,
- * fed directly into the shared wet-on-wet watercolor brush (`watercolorBrush.js`).
+ * Computes the unique round-but-irregular watercolor drop spec for one note.
+ * « Intense » (3) is markedly larger and richer than « Léger » (1).
  */
-function buildDropBrushGesture(drop, idx, w, h, assignedYFrac) {
+function buildDropSpec(drop, idx, w, h, assignedYFrac) {
   const m = getLayoutMetrics(w, h);
   const pal = WATERCOLOR_PALETTE[drop.emotionId] || {
     color: getEmotionMeta(drop.emotionId).color,
     yBand: 0.48
   };
   const intensity = Math.max(1, Math.min(3, Number(drop.intensity || 1)));
-  const seed = (hashString(drop.id) ^ ((drop.minuteOfDay * 2654435761) >>> 0) ^ ((idx + 1) * 977)) >>> 0;
+  const seed = (hashString(drop.id) ^ ((drop.minuteOfDay * 2654435761) >>> 0) ^ ((idx + 1) * 1619)) >>> 0;
   const rng = mulberry32(seed);
 
   const rawX = xForMinute(drop.minuteOfDay, m);
-  const cx = Math.max(m.padL + w * 0.04, Math.min(w - m.padR - w * 0.04, rawX + (rng() - 0.5) * w * 0.010));
-  const yFrac = Math.max(0.16, Math.min(0.81, assignedYFrac + (rng() - 0.5) * 0.04));
+  const cx = Math.max(m.padL + w * 0.036, Math.min(w - m.padR - w * 0.036, rawX + (rng() - 0.5) * w * 0.010));
+  const yFrac = Math.max(0.16, Math.min(0.81, assignedYFrac + (rng() - 0.5) * 0.038));
   const cy = m.padT + m.innerH * yFrac;
 
   const baseUnit = Math.min(w, h);
-  // Natural flowing brushstroke proportion (no boxy/diamond shape: graceful wet sweep centered on its hour!)
-  const halfLen = baseUnit * (intensity === 1 ? 0.072 : intensity === 2 ? 0.102 : 0.132);
-  const baseRadius = baseUnit * (intensity === 1 ? 0.028 : intensity === 2 ? 0.036 : 0.044);
-  const angle = (rng() - 0.5) * 0.44;
-  const bend = (rng() - 0.5) * baseRadius * 1.45;
-  const sWave = (rng() - 0.5) * baseRadius * 0.75;
-
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const pts = [];
-  const N = 9;
-  for (let i = 0; i < N; i++) {
-    const u = (i / (N - 1)) * 2 - 1; // -1 .. +1
-    const lx = u * halfLen;
-    const ly = (1 - u * u) * bend + Math.sin(u * Math.PI) * sWave;
-    // Slight natural speed modulation (slower in the middle so pigment pools richly, tapered airy tips!)
-    const dt = i === 0 ? 0 : Math.round(24 + (1 - Math.abs(u)) * 38);
-    const prevT = pts.length ? pts[pts.length - 1].t : 0;
-    pts.push({
-      x: cx + lx * cos - ly * sin,
-      y: cy + lx * sin + ly * cos,
-      t: prevT + dt
-    });
-  }
+  // Clear visual hierarchy: Intense (~2.1x radius / ~4.5x area) vs delicate compact Léger
+  const radius = baseUnit * (intensity === 1 ? 0.052 : intensity === 2 ? 0.080 : 0.112);
 
   return {
+    cx,
+    cy,
+    radius,
     colorHex: pal.color,
-    baseRadius,
-    seed,
-    spine: buildWatercolorSpine(pts, baseRadius)
+    intensity,
+    seed
   };
 }
 
@@ -227,11 +206,7 @@ function makeCanvas(w, h) {
   return c;
 }
 
-/**
- * Paints a list of drops onto a persistent pigment layer with true wet-on-wet color fusion,
- * clipped cleanly above the 9 h – 17 h baseline.
- */
-function paintDropsToPigmentLayer(pigmentCtx, items, yPosMap, w, h, washCanvas, scratchCanvas, bloomMap = null) {
+function paintDropsToPigmentLayer(pigmentCtx, items, yPosMap, w, h, washCanvas, scratchCanvas) {
   const m = getLayoutMetrics(w, h);
   pigmentCtx.save();
   pigmentCtx.beginPath();
@@ -240,21 +215,12 @@ function paintDropsToPigmentLayer(pigmentCtx, items, yPosMap, w, h, washCanvas, 
 
   items.forEach((drop, idx) => {
     const yFrac = yPosMap.get(drop.id) ?? 0.48;
-    const bloom = bloomMap?.has(drop.id) ? bloomMap.get(drop.id) : 1;
-    const g = buildDropBrushGesture(drop, idx, w, h, yFrac);
-    renderWetStrokeWash(washCanvas, g.spine, {
-      colorHex: g.colorHex,
-      baseRadius: g.baseRadius,
-      seed: g.seed,
-      bloomProgress: bloom,
-      transforms: null,
+    const spec = buildDropSpec(drop, idx, w, h, yFrac);
+    renderWatercolorDropWash(washCanvas, { ...spec, bloomProgress: 1 });
+    fuseWetWashOntoPigmentCanvas(pigmentCtx, washCanvas, scratchCanvas, spec.colorHex, {
       clipCircle: null,
-      fastPreview: false
-    });
-    fuseWetWashOntoPigmentCanvas(pigmentCtx, washCanvas, scratchCanvas, g.colorHex, {
-      clipCircle: null,
-      bleedStrength: 0.35 + 0.65 * bloom,
-      baseRadius: g.baseRadius
+      bleedStrength: 0.9,
+      baseRadius: spec.radius * 0.45
     });
   });
 
@@ -269,8 +235,8 @@ export function stopMirrorSpreadAnimation() {
 }
 
 /**
- * Renders the 9 h – 17 h watercolor paper artwork onto any Canvas using the shared wet-on-wet brush.
- * If `animateDropId` is provided, spreads ONLY that newly added stain smoothly over 1000 ms, then stops.
+ * Renders the 9 h – 17 h watercolor paper artwork onto any Canvas using organic round watercolor drops.
+ * If `animateDropId` is provided, spreads ONLY that newly added drop smoothly over 1000 ms, then stops.
  * Unnoted hours and future hours remain 100% blank white watercolor paper.
  */
 export function renderWatercolorArtwork(
@@ -314,7 +280,6 @@ export function renderWatercolorArtwork(
     return;
   }
 
-  // Bake all previous drops once onto `basePigment` for silky 60fps 1-second wet-paper bloom
   const baseDrops = list.filter((_, i) => i !== animIndex);
   const animDrop = list[animIndex];
   const basePigment = makeCanvas(w, h);
@@ -322,7 +287,7 @@ export function renderWatercolorArtwork(
 
   const framePigment = makeCanvas(w, h);
   const framePigmentCtx = framePigment.getContext('2d');
-  const animGesture = buildDropBrushGesture(animDrop, animIndex, w, h, yPosMap.get(animDrop.id) ?? 0.48);
+  const animSpec = buildDropSpec(animDrop, animIndex, w, h, yPosMap.get(animDrop.id) ?? 0.48);
   const m = getLayoutMetrics(w, h);
 
   const DURATION_MS = 1000;
@@ -338,19 +303,11 @@ export function renderWatercolorArtwork(
     framePigmentCtx.rect(m.padL * 0.35, m.padT * 0.2, w - m.padL * 0.7, m.axisY - m.padT * 0.2 - 3);
     framePigmentCtx.clip();
 
-    renderWetStrokeWash(washCanvas, animGesture.spine, {
-      colorHex: animGesture.colorHex,
-      baseRadius: animGesture.baseRadius,
-      seed: animGesture.seed,
-      bloomProgress: t,
-      transforms: null,
+    renderWatercolorDropWash(washCanvas, { ...animSpec, bloomProgress: t });
+    fuseWetWashOntoPigmentCanvas(framePigmentCtx, washCanvas, scratchCanvas, animSpec.colorHex, {
       clipCircle: null,
-      fastPreview: false
-    });
-    fuseWetWashOntoPigmentCanvas(framePigmentCtx, washCanvas, scratchCanvas, animGesture.colorHex, {
-      clipCircle: null,
-      bleedStrength: 0.35 + 0.65 * t,
-      baseRadius: animGesture.baseRadius
+      bleedStrength: 0.35 + 0.55 * t,
+      baseRadius: animSpec.radius * 0.45
     });
     framePigmentCtx.restore();
 

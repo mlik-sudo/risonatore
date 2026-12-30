@@ -12,10 +12,10 @@ export const WATERCOLOR_PALETTE = Object.freeze({
   serenite: { color: '#3E8FAE', label: 'Sérénité', yBand: 0.34 },
   fluidite: { color: '#4EA06E', label: 'Fluidité', yBand: 0.26 },
   chaleur: { color: '#E59B28', label: 'Chaleur', yBand: 0.58 },
-  fierte: { color: '#DF645A', label: 'Fierté', yBand: 0.42 },
+  fierte: { color: '#EC66A8', label: 'Fierté', yBand: 0.42 },
   fatigue: { color: '#4F6598', label: 'Fatigue', yBand: 0.68 },
   stress: { color: '#CC6A1E', label: 'Stress', yBand: 0.50 },
-  frustration: { color: '#8F3D6E', label: 'Frustration', yBand: 0.64 },
+  frustration: { color: '#75346A', label: 'Frustration', yBand: 0.64 },
   colere: { color: '#D63F2B', label: 'Colère', yBand: 0.38 }
 });
 
@@ -599,39 +599,187 @@ export function fuseWetWashOntoPigmentCanvas(
     }
   }
 
-  // Step 2: Lay down the new translucent watercolor body (rich on dry paper, airy enough to fuse)
+  // Step 2: Lay down the new translucent watercolor body (rich on dry paper, vivid on overlap)
   targetCtx.globalCompositeOperation = 'source-over';
-  targetCtx.globalAlpha = 0.46;
+  targetCtx.globalAlpha = 0.54;
   targetCtx.drawImage(washCanvas, 0, 0);
 
   // Step 3: Diffuse existing underlying color gently BACK across the new stroke's contact boundary
-  // so the two colors truly melt together instead of showing a crisp top-layer ribbon edge!
+  // so touching colors melt smoothly without creating a hard stacked ribbon seam!
   if (bleedStrength > 0.05) {
-    // Mask the captured old canvas strictly to the new wash footprint
     sctx.globalCompositeOperation = 'destination-in';
     sctx.globalAlpha = 1;
     sctx.drawImage(washCanvas, 0, 0);
 
     const backSpread = Math.max(3, Math.min(10, baseRadius * 0.36)) * bleedStrength;
     targetCtx.globalCompositeOperation = 'source-atop';
-    targetCtx.globalAlpha = 0.09 * bleedStrength;
+    targetCtx.globalAlpha = 0.08 * bleedStrength;
     for (const [dx, dy] of dirs) {
       targetCtx.drawImage(scratchCanvas, dx * backSpread, dy * backSpread);
     }
   }
 
-  // Step 4: Optical lifted multiply fusion -> jewel-like secondary hues where colors meet, NEVER black
+  // Step 4: Gentle high-chroma optical multiply (adds watercolor depth without collapsing 3+ colors to gray!)
+  const vividMixRgb = liftRgb(enrichPigmentRgb(baseRgb), 0.30);
   sctx.clearRect(0, 0, w, h);
   sctx.globalCompositeOperation = 'source-over';
   sctx.globalAlpha = 1;
   sctx.drawImage(washCanvas, 0, 0);
   sctx.globalCompositeOperation = 'source-in';
-  sctx.fillStyle = `rgba(${mixRgb.r},${mixRgb.g},${mixRgb.b},0.84)`;
+  sctx.fillStyle = `rgba(${vividMixRgb.r},${vividMixRgb.g},${vividMixRgb.b},0.72)`;
   sctx.fillRect(0, 0, w, h);
 
   targetCtx.globalCompositeOperation = 'multiply';
-  targetCtx.globalAlpha = 0.60;
+  targetCtx.globalAlpha = 0.30;
+  targetCtx.drawImage(scratchCanvas, 0, 0);
+
+  // Step 5: Chroma-preserving saturation lift strictly inside the overlap zone so even 3 or 4
+  // complementary colors crossing at the same pixel remain vividly colored — NEVER gray or muddy!
+  const pureChromaRgb = enrichPigmentRgb(baseRgb);
+  sctx.clearRect(0, 0, w, h);
+  sctx.globalCompositeOperation = 'source-over';
+  sctx.globalAlpha = 1;
+  sctx.drawImage(washCanvas, 0, 0);
+  sctx.globalCompositeOperation = 'source-in';
+  sctx.fillStyle = `rgb(${pureChromaRgb.r},${pureChromaRgb.g},${pureChromaRgb.b})`;
+  sctx.fillRect(0, 0, w, h);
+
+  targetCtx.globalCompositeOperation = 'saturation';
+  targetCtx.globalAlpha = 0.42;
   targetCtx.drawImage(scratchCanvas, 0, 0);
 
   targetCtx.restore();
+}
+
+/**
+ * Renders a round, organic, uniquely-shaped watercolor drop onto `washCanvas` (for Toile du jour):
+ * - Soft undulating irregular drop silhouette (no two drops share the same shape, zero teeth)
+ * - Clearly distinct size & pigment richness between Léger (1) and Intense (3)
+ * - Slightly denser capillary border inside the edge + cotton paper grain
+ */
+export function renderWatercolorDropWash(
+  washCanvas,
+  { cx, cy, radius, colorHex, intensity = 1, seed = 1, bloomProgress = 1 }
+) {
+  const w = washCanvas.width;
+  const h = washCanvas.height;
+  const ctx = washCanvas.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+
+  const rng = mulberry32(seed);
+  const baseRgb = hexToRgb(colorHex);
+  const airyRgb = liftRgb(baseRgb, intensity === 1 ? 0.24 : intensity === 2 ? 0.14 : 0.06);
+  const richRgb = enrichPigmentRgb(baseRgb);
+
+  const p = Math.max(0.08, Math.min(1, bloomProgress));
+  const eased = 1 - Math.pow(1 - p, 3);
+  const spread = 0.34 + 0.66 * eased;
+
+  // Unique organic round-but-irregular drop contour per seed (low-frequency harmonics, zero teeth!)
+  const N = 26;
+  const aspectX = 0.90 + rng() * 0.24;
+  const aspectY = 0.88 + rng() * 0.24;
+  const rot = rng() * Math.PI * 2;
+  const cosR = Math.cos(rot);
+  const sinR = Math.sin(rot);
+
+  const p2 = rng() * Math.PI * 2;
+  const p3 = rng() * Math.PI * 2;
+  const p4 = rng() * Math.PI * 2;
+  const p5 = rng() * Math.PI * 2;
+  const a2 = 0.08 + rng() * 0.12;
+  const a3 = 0.06 + rng() * 0.10;
+  const a4 = 0.03 + rng() * 0.06;
+  const a5 = 0.015 + rng() * 0.035;
+
+  const buildDropPts = (scaleMul) => {
+    const pts = [];
+    const rScaled = radius * spread * scaleMul;
+    for (let i = 0; i < N; i++) {
+      const th = (i / N) * Math.PI * 2;
+      const mod =
+        1 +
+        a2 * Math.sin(2 * th + p2) +
+        a3 * Math.cos(3 * th + p3) +
+        a4 * Math.sin(4 * th + p4) +
+        a5 * Math.cos(5 * th + p5);
+      const lx = Math.cos(th) * rScaled * aspectX * mod;
+      const ly = Math.sin(th) * rScaled * aspectY * mod;
+      pts.push({
+        x: cx + lx * cosR - ly * sinR,
+        y: cy + lx * sinR + ly * cosR
+      });
+    }
+    return pts;
+  };
+
+  const outerPts = buildDropPts(1.06);
+  const mainPts = buildDropPts(1.00);
+  const innerPts = buildDropPts(0.92);
+
+  // Markedly stronger color richness for Intense vs delicate airy Léger
+  const bodyAlpha = intensity === 1 ? 0.34 : intensity === 2 ? 0.54 : 0.76;
+  const rimAlpha = intensity === 1 ? 0.28 : intensity === 2 ? 0.44 : 0.64;
+
+  ctx.save();
+  // 1. Soft feathered outer water bleed (smooth wet edge on paper)
+  ctx.globalCompositeOperation = 'source-over';
+  traceSmoothClosedSpline(ctx, outerPts);
+  ctx.fillStyle = `rgba(${airyRgb.r},${airyRgb.g},${airyRgb.b},${(bodyAlpha * 0.22).toFixed(3)})`;
+  ctx.fill();
+
+  // 2. Main translucent watercolor drop body with gentle lighter luminous center -> richer toward rim
+  traceSmoothClosedSpline(ctx, mainPts);
+  const rGrad = Math.max(4, radius * spread * 1.18);
+  const grad = ctx.createRadialGradient(cx - rGrad * 0.10, cy - rGrad * 0.08, rGrad * 0.08, cx, cy, rGrad);
+  grad.addColorStop(0, `rgba(${airyRgb.r},${airyRgb.g},${airyRgb.b},${(bodyAlpha * 0.56).toFixed(3)})`);
+  grad.addColorStop(0.62, `rgba(${baseRgb.r},${baseRgb.g},${baseRgb.b},${(bodyAlpha * 0.80).toFixed(3)})`);
+  grad.addColorStop(0.92, `rgba(${richRgb.r},${richRgb.g},${richRgb.b},${(bodyAlpha * 0.96).toFixed(3)})`);
+  grad.addColorStop(1, `rgba(${baseRgb.r},${baseRgb.g},${baseRgb.b},${(bodyAlpha * 0.52).toFixed(3)})`);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // 3. Inside-clipped watercolor pooling + slightly denser organic drying edge (source-atop)
+  ctx.globalCompositeOperation = 'source-atop';
+
+  // Subtle internal concentrated pigment pools (especially lush on Intense!)
+  const poolCount = intensity === 1 ? 1 : intensity === 2 ? 2 : 3;
+  for (let k = 0; k < poolCount; k++) {
+    const ang = rng() * Math.PI * 2;
+    const dist = radius * spread * (0.18 + rng() * 0.34);
+    const px = cx + Math.cos(ang) * dist;
+    const py = cy + Math.sin(ang) * dist;
+    const pr = radius * spread * (0.45 + rng() * 0.35);
+    const pg = ctx.createRadialGradient(px, py, pr * 0.05, px, py, pr);
+    pg.addColorStop(0, `rgba(${richRgb.r},${richRgb.g},${richRgb.b},${(bodyAlpha * 0.45).toFixed(3)})`);
+    pg.addColorStop(1, `rgba(${richRgb.r},${richRgb.g},${richRgb.b},0)`);
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Slightly denser watercolor drying border strictly inside the drop's irregular rim
+  traceSmoothClosedSpline(ctx, mainPts);
+  ctx.strokeStyle = `rgba(${richRgb.r},${richRgb.g},${richRgb.b},${rimAlpha.toFixed(3)})`;
+  ctx.lineWidth = Math.max(2.0, radius * spread * (intensity === 1 ? 0.09 : 0.11));
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  // Soft interior water highlight so lighter drops breathe delicately
+  traceSmoothClosedSpline(ctx, innerPts);
+  ctx.globalCompositeOperation = 'destination-out';
+  const hg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(4, radius * spread * 0.72));
+  hg.addColorStop(0, `rgba(0,0,0,${intensity === 1 ? '0.26' : intensity === 2 ? '0.18' : '0.11'})`);
+  hg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = hg;
+  ctx.fill();
+
+  // 4. Cold-press cotton paper tooth grain
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.globalAlpha = 1;
+  ctx.drawImage(getCottonToothMask(w, h), 0, 0);
+
+  ctx.restore();
 }

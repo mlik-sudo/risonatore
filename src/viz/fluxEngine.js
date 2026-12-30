@@ -18,14 +18,14 @@ export const POND_PALETTE = Object.freeze([
 ]);
 
 export const EMOTION_PIGMENTS = Object.freeze([
-  { id: 'serenite', label: 'Sérénité', pole: 'open', valence: 2.0, color: '#6E98AE', style: 'wash' },
-  { id: 'fluidite', label: 'Fluidité', pole: 'open', valence: 2.2, color: '#739B84', style: 'wash' },
-  { id: 'chaleur', label: 'Chaleur / Joie', pole: 'open', valence: 2.8, color: '#C69A53', style: 'wash' },
-  { id: 'fierte', label: 'Fierté', pole: 'open', valence: 2.6, color: '#BE8478', style: 'wash' },
-  { id: 'fatigue', label: 'Fatigue / Lassitude', pole: 'heavy', valence: -1.6, color: '#485577', style: 'pool' },
-  { id: 'stress', label: 'Stress / Pression', pole: 'heavy', valence: -2.2, color: '#9F5A38', style: 'brush' },
-  { id: 'frustration', label: 'Frustration', pole: 'heavy', valence: -2.6, color: '#6D415A', style: 'brush' },
-  { id: 'colere', label: 'Colère', pole: 'heavy', valence: -3.0, color: '#A63D2F', style: 'brush' }
+  { id: 'serenite', label: 'Sérénité', pole: 'open', valence: 2.0, color: '#3E8FAE', style: 'wash' },
+  { id: 'fluidite', label: 'Fluidité', pole: 'open', valence: 2.2, color: '#4EA06E', style: 'wash' },
+  { id: 'chaleur', label: 'Chaleur / Joie', pole: 'open', valence: 2.8, color: '#E59B28', style: 'wash' },
+  { id: 'fierte', label: 'Fierté', pole: 'open', valence: 2.6, color: '#EC66A8', style: 'wash' },
+  { id: 'fatigue', label: 'Fatigue / Lassitude', pole: 'heavy', valence: -1.6, color: '#4F6598', style: 'pool' },
+  { id: 'stress', label: 'Stress / Pression', pole: 'heavy', valence: -2.2, color: '#CC6A1E', style: 'brush' },
+  { id: 'frustration', label: 'Frustration', pole: 'heavy', valence: -2.6, color: '#75346A', style: 'brush' },
+  { id: 'colere', label: 'Colère', pole: 'heavy', valence: -3.0, color: '#D63F2B', style: 'brush' }
 ]);
 
 export const EMOTION_TAGS = Object.freeze([

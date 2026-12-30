@@ -77,7 +77,7 @@ export function renderMiroirView(
           Plein écran
         </button>
         <button type="button" id="exportMirrorPngBtn" class="btn btn-ghost btn-sm" ${drops.length === 0 ? 'disabled' : ''}>
-          PNG HD
+          Enregistrer l’image
         </button>
       </div>
     </section>
@@ -87,7 +87,7 @@ export function renderMiroirView(
       <div class="group-card-top" style="margin-bottom:4px">
         <div>
           <h3 class="mirror-godets-title">Godets de pigments</h3>
-          <p class="mirror-godets-sub">Tap court : léger · Maintenir : intense</p>
+          <p class="mirror-godets-sub">Toucher : léger · Maintenir : intense</p>
         </div>
         <button type="button" id="toggleRetroTimeBtn" class="text-link-btn mirror-retro-btn" style="font-size:12.5px">
           ${state.mirrorShowRetroTime ? 'Fermer' : state.mirrorCustomMin !== null ? fmtMin(state.mirrorCustomMin) : 'Rattraper'}
@@ -274,7 +274,7 @@ export function renderMiroirView(
     a.href = url;
     a.download = `risonatore-toile-${state.shiftDateISO}.png`;
     a.click();
-    showToast('Toile PNG haute définition exportée');
+    showToast('Image enregistrée');
   });
 
   // Discreet Rattraper (never paints future hours during 9 h – 17 h)

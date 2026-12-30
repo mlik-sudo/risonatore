@@ -21,6 +21,45 @@ export const MANDALA_RADIUS = Math.round(MANDALA_SIZE * 0.468);
 
 const BLOOM_DURATION_MS = 1000;
 const cachedGuides = new Map();
+const cachedSoftCircle = { canvas: null };
+
+/**
+ * Soft radial alpha mask so pigment near the Mandala circle edge fades gently
+ * into the cotton paper instead of being sliced with a hard scissor cut.
+ */
+function getSoftCircleFadeMask() {
+  if (cachedSoftCircle.canvas) return cachedSoftCircle.canvas;
+  const c = document.createElement('canvas');
+  c.width = MANDALA_SIZE;
+  c.height = MANDALA_SIZE;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(
+    MANDALA_CENTER,
+    MANDALA_CENTER,
+    MANDALA_RADIUS * 0.85,
+    MANDALA_CENTER,
+    MANDALA_CENTER,
+    MANDALA_RADIUS
+  );
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.50, 'rgba(255,255,255,0.68)');
+  g.addColorStop(0.82, 'rgba(255,255,255,0.22)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(MANDALA_CENTER, MANDALA_CENTER, MANDALA_RADIUS, 0, Math.PI * 2);
+  ctx.fill();
+  cachedSoftCircle.canvas = c;
+  return c;
+}
+
+function applySoftCircleEdge(targetCtx) {
+  targetCtx.save();
+  targetCtx.globalCompositeOperation = 'destination-in';
+  targetCtx.globalAlpha = 1;
+  targetCtx.drawImage(getSoftCircleFadeMask(), 0, 0);
+  targetCtx.restore();
+}
 
 /**
  * Computes all 2 * branches dihedral mirror-symmetric coordinates around (cx, cy).
@@ -197,6 +236,7 @@ export class MandalaStudioEngine {
       bleedStrength: 1,
       baseRadius: stroke.radius
     });
+    applySoftCircleEdge(this.committedCtx);
   }
 
   startStroke(x, y) {
@@ -319,16 +359,14 @@ export class MandalaStudioEngine {
         clipCircle: this.clipCircle,
         fastPreview: true
       });
+      applySoftCircleEdge(this.washCanvas.getContext('2d'));
       // Fast luminous preview directly onto display (rock-solid 60 FPS under finger!)
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(MANDALA_CENTER, MANDALA_CENTER, MANDALA_RADIUS, 0, Math.PI * 2);
-      ctx.clip();
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 0.56;
       ctx.drawImage(this.washCanvas, 0, 0);
       ctx.globalCompositeOperation = 'multiply';
-      ctx.globalAlpha = 0.42;
+      ctx.globalAlpha = 0.28;
       ctx.drawImage(this.washCanvas, 0, 0);
       ctx.restore();
     } else if (this.blooming) {
@@ -350,6 +388,7 @@ export class MandalaStudioEngine {
         bleedStrength: 0.35 + 0.65 * bloomFrac,
         baseRadius: stroke.radius
       });
+      applySoftCircleEdge(this.previewCtx);
       ctx.drawImage(this.previewCanvas, 0, 0);
     } else {
       ctx.drawImage(this.committedCanvas, 0, 0);

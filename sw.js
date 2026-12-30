@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.16-watercolor-brush-fusion';
+const CACHE_NAME = 'risonatore-v2.17-gouttes-fierte-estompe';
 const CORE_ASSETS = [
   './',
   './index.html',
