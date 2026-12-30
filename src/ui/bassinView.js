@@ -30,8 +30,12 @@ function renderDualCurveSvg(points, currentMin) {
   const innerW = W - padL - padR;
   const innerH = H - padT - padB;
 
+  const minT = points[0].min;
+  const maxT = points[points.length - 1].min;
+  const spanT = Math.max(60, maxT - minT);
+
   const maxY = Math.max(50, ...points.map((p) => Math.max(p.master, p.real)));
-  const xOf = (min) => padL + ((min - 540) / 480) * innerW;
+  const xOf = (min) => padL + ((min - minT) / spanT) * innerW;
   const yOf = (val) => padT + innerH - (val / maxY) * innerH;
 
   const masterPath = points
@@ -45,7 +49,12 @@ function renderDualCurveSvg(points, currentMin) {
   const nowX = Math.max(padL, Math.min(padL + innerW, xOf(currentMin)));
   const curPt = points.reduce((best, p) => (Math.abs(p.min - currentMin) < Math.abs(best.min - currentMin) ? p : best), points[0]);
   const nowY = yOf(curPt.real);
-  const ticks = [9, 11, 13, 15, 17];
+  const startHr = Math.ceil(minT / 60);
+  const endHr = Math.floor(maxT / 60);
+  const tickStep = endHr - startHr > 10 ? 3 : 2;
+  const ticks = [];
+  for (let hr = startHr; hr <= endHr; hr += tickStep) ticks.push(hr);
+  if (ticks[ticks.length - 1] !== endHr) ticks.push(endHr);
 
   return `
     <svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="Courbe des entrées et sorties du musée de 9 h à 17 h">
@@ -74,7 +83,8 @@ export function stopBassinAnimation() {
 
 export function renderBassinView(container, state, { onOpenGroup, onToggleNightMode }) {
   const now = new Date();
-  const realNowMin = Math.max(540, Math.min(1020, now.getHours() * 60 + now.getMinutes()));
+  // Use true current local minute so groups validated at any hour (including evening tests) appear immediately!
+  const realNowMin = now.getHours() * 60 + now.getMinutes();
   const sim = state.pondSim;
   const activeMin = sim.enabled ? sim.simMinute : realNowMin;
 

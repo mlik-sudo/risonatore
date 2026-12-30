@@ -198,10 +198,23 @@ function getGroupRealEntryMin(g) {
  *   - real: confirmed load from validated/late-billing groups (or simulated shift)
  */
 export function computeShiftLoadCurves(groups, museum, rules, simOptions = null) {
-  const startMin = 9 * 60;
-  const endMin = 17 * 60;
+  let startMin = 9 * 60;
+  let endMin = 17 * 60;
   const stepMin = 10;
   const filtered = (Array.isArray(groups) ? groups : []).filter((g) => groupMatchesMuseum(g, museum));
+
+  // Auto-extend timeline if real groups were billed outside 9h-17h (e.g. evening tests or late events)
+  for (const g of filtered) {
+    const isValidated = g.status === GROUP_STATUS.VISITE || g.status === GROUP_STATUS.FIN_DE_VISITE;
+    if (!isValidated) continue;
+    const realEntry = getGroupRealEntryMin(g);
+    if (realEntry !== null) {
+      if (realEntry < startMin) startMin = Math.floor(realEntry / 60) * 60;
+      const targetMuseum = museum === 'all' ? g.museum : museum;
+      const realExit = computeGroupExitMin(g, realEntry, targetMuseum, rules);
+      if (realExit > endMin) endMin = Math.min(24 * 60, Math.ceil(realExit / 60) * 60);
+    }
+  }
 
   const simActive = Boolean(simOptions?.enabled);
   const simMorningDelay = Number(simOptions?.morningDelayMin || 0);

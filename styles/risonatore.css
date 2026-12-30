@@ -2045,3 +2045,23 @@ body {
 .fullscreen-hud {
   transition: opacity 400ms ease;
 }
+
+.fish-inspect-tag[hidden] {
+  display: none !important;
+}
+
+.filter-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.filter-strip .chip {
+  padding: 6px 4px;
+  font-size: 12px;
+  text-align: center;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

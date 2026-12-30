@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v1.3.1-netfirst';
+const CACHE_NAME = 'risonatore-v1.3.3-livefix';
 const CORE_ASSETS = [
   './',
   './index.html',

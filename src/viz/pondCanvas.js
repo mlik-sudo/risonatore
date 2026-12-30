@@ -406,10 +406,7 @@ export class PondRenderer {
       this._drawSchool(ctx, school, H);
     }
 
-    // 7. Gentle foreground kelp fronds swaying along the edges (in front of fish)
-    this._drawForegroundKelp(ctx, W, H);
-
-    // 8. Rising micro-bubbles
+    // 7. Rising micro-bubbles (backdrop already has photorealistic swaying kelp & anemones!)
     this._drawBubbles(ctx, W, H, dt);
 
     ctx.restore();
