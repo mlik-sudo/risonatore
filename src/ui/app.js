@@ -173,7 +173,7 @@ async function init() {
       window.location.reload();
     });
     navigator.serviceWorker
-      .register('./sw.js?v=2.0')
+      .register('./sw.js?v=2.1')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -244,6 +244,22 @@ function bindGlobalEvents() {
       else if (!els.sheetOverlay.hidden) closeGroupSheet();
       else if (!els.drawerOverlay.hidden) closeDrawer();
     }
+  });
+
+  // Water Glass tactile ripple (composite-only GPU transform+opacity, 0 battery overhead)
+  document.addEventListener('pointerdown', (e) => {
+    const target = e.target.closest('.tab-btn, .subtab-btn, .btn-primary, .aquarium-icon-btn');
+    if (!target || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = target.getBoundingClientRect();
+    const ripple = document.createElement('span');
+    ripple.className = 'water-ripple';
+    const size = Math.max(rect.width, rect.height) * 1.35;
+    ripple.style.width = `${size}px`;
+    ripple.style.height = `${size}px`;
+    ripple.style.left = `${e.clientX - rect.left - size / 2}px`;
+    ripple.style.top = `${e.clientY - rect.top - size / 2}px`;
+    target.appendChild(ripple);
+    ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
   });
 }
 

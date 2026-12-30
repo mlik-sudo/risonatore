@@ -28,16 +28,35 @@ function formatMinHHMM(min) {
   return `${h} h ${String(m).padStart(2, '0')}`;
 }
 
+function buildSmoothBezierPath(coords) {
+  if (!coords || coords.length === 0) return '';
+  if (coords.length === 1) return `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  let d = `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const p0 = coords[Math.max(0, i - 1)];
+    const p1 = coords[i];
+    const p2 = coords[i + 1];
+    const p3 = coords[Math.min(coords.length - 1, i + 2)];
+    const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
+    const cp1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
+    const cp2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
 function renderDualCurveSvg(points, currentMin) {
   if (!points || points.length === 0) return '';
   const W = 380;
-  const H = 118;
+  const H = 122;
   const padL = 24;
   const padR = 12;
-  const padT = 12;
+  const padT = 14;
   const padB = 22;
   const innerW = W - padL - padR;
   const innerH = H - padT - padB;
+  const baseY = padT + innerH;
 
   const minT = points[0].min;
   const maxT = points[points.length - 1].min;
@@ -47,13 +66,19 @@ function renderDualCurveSvg(points, currentMin) {
   const xOf = (min) => padL + ((min - minT) / spanT) * innerW;
   const yOf = (val) => padT + innerH - (val / maxY) * innerH;
 
-  const masterPath = points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.min).toFixed(1)},${yOf(p.master).toFixed(1)}`)
-    .join(' ');
-  const realPath = points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.min).toFixed(1)},${yOf(p.real).toFixed(1)}`)
-    .join(' ');
-  const realArea = `${realPath} L${xOf(points[points.length - 1].min).toFixed(1)},${(padT + innerH).toFixed(1)} L${xOf(points[0].min).toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
+  const masterCoords = points.map((p) => [xOf(p.min), yOf(p.master)]);
+  const realCoords = points.map((p) => [xOf(p.min), yOf(p.real)]);
+  // Secondary stratified liquid wave slightly softer beneath main ribbon
+  const echoCoords = points.map((p) => [xOf(p.min), Math.min(baseY, yOf(p.real * 0.68))]);
+
+  const masterPath = buildSmoothBezierPath(masterCoords);
+  const realPath = buildSmoothBezierPath(realCoords);
+  const echoPath = buildSmoothBezierPath(echoCoords);
+
+  const firstX = xOf(points[0].min).toFixed(1);
+  const lastX = xOf(points[points.length - 1].min).toFixed(1);
+  const realArea = `${realPath} L${lastX},${baseY.toFixed(1)} L${firstX},${baseY.toFixed(1)} Z`;
+  const echoArea = `${echoPath} L${lastX},${baseY.toFixed(1)} L${firstX},${baseY.toFixed(1)} Z`;
 
   const nowX = Math.max(padL, Math.min(padL + innerW, xOf(currentMin)));
   const curPt = points.reduce((best, p) => (Math.abs(p.min - currentMin) < Math.abs(best.min - currentMin) ? p : best), points[0]);
@@ -67,14 +92,32 @@ function renderDualCurveSvg(points, currentMin) {
   if (ticks[ticks.length - 1] !== endHr) ticks.push(endHr);
 
   return `
-    <svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="Courbe des entrées et sorties du musée">
-      <line x1="${padL}" y1="${padT + innerH}" x2="${padL + innerW}" y2="${padT + innerH}" stroke="rgba(13, 69, 80, 0.16)" stroke-width="1"/>
-      <line x1="${padL}" y1="${padT + innerH * 0.5}" x2="${padL + innerW}" y2="${padT + innerH * 0.5}" stroke="rgba(13, 69, 80, 0.10)" stroke-width="0.8" stroke-dasharray="3 3"/>
-      <path d="${realArea}" fill="rgba(13, 108, 122, 0.16)"/>
-      <path d="${masterPath}" fill="none" stroke="rgba(13, 69, 80, 0.34)" stroke-width="1.4" stroke-dasharray="4 3"/>
-      <path d="${realPath}" fill="none" stroke="#0D6C7A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      <line x1="${nowX.toFixed(1)}" y1="${padT}" x2="${nowX.toFixed(1)}" y2="${padT + innerH}" stroke="#0D6C7A" stroke-width="1.2" opacity="0.5"/>
-      <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="4" fill="#FFFFFF" stroke="#0D6C7A" stroke-width="2"/>
+    <svg viewBox="0 0 ${W} ${H}" class="chart-svg liquid-ribbon-svg" role="img" aria-label="Courbe liquide des entrées et sorties du musée">
+      <defs>
+        <linearGradient id="waterRibbonGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1A889A" stop-opacity="0.34"/>
+          <stop offset="65%" stop-color="#0D5E6D" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="#0D4550" stop-opacity="0.02"/>
+        </linearGradient>
+        <linearGradient id="waterEchoGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#43B4C4" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#0D4550" stop-opacity="0.0"/>
+        </linearGradient>
+        <linearGradient id="waterStrokeGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#0D6C7A"/>
+          <stop offset="50%" stop-color="#1B97A8"/>
+          <stop offset="100%" stop-color="#0D5A68"/>
+        </linearGradient>
+      </defs>
+      <line x1="${padL}" y1="${baseY}" x2="${padL + innerW}" y2="${baseY}" stroke="rgba(13, 69, 80, 0.16)" stroke-width="1"/>
+      <line x1="${padL}" y1="${padT + innerH * 0.5}" x2="${padL + innerW}" y2="${padT + innerH * 0.5}" stroke="rgba(13, 69, 80, 0.09)" stroke-width="0.8" stroke-dasharray="3 3"/>
+      <path d="${realArea}" fill="url(#waterRibbonGrad)"/>
+      <path d="${echoArea}" fill="url(#waterEchoGrad)"/>
+      <path d="${masterPath}" fill="none" stroke="rgba(13, 69, 80, 0.34)" stroke-width="1.35" stroke-dasharray="4 3"/>
+      <path d="${realPath}" fill="none" stroke="url(#waterStrokeGrad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="${nowX.toFixed(1)}" y1="${padT}" x2="${nowX.toFixed(1)}" y2="${baseY}" stroke="#167B8C" stroke-width="1.2" opacity="0.45"/>
+      <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="7" fill="rgba(27, 151, 168, 0.18)"/>
+      <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.8" fill="#FFFFFF" stroke="#0D6C7A" stroke-width="2"/>
       ${ticks
         .map(
           (hr) =>

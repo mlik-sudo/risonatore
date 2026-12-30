@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.0-aquarium3d';
+const CACHE_NAME = 'risonatore-v2.1-waterglass';
 const CORE_ASSETS = [
   './',
   './index.html',
