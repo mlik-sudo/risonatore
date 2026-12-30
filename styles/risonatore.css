@@ -3858,3 +3858,328 @@ body.bassin-fullscreen-active .tab-bar {
     background: #FFFFFF !important;
   }
 }
+
+
+/* ============================================================================
+   V2.6 — BARRE D'ONGLETS DU BAS : VERRE TRANSPARENT, BULLE GOUTTE & OBJETS 3D
+   (Strictement scoped à la barre du bas + dégagement bas de page)
+   ============================================================================ */
+
+/* Dégagement généreux en bas de CHAQUE page pour qu'aucun bouton ne soit jamais caché */
+.main-content {
+  padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+#view-comptoir,
+#view-miroir {
+  padding-bottom: 18px;
+}
+
+#view-bassin {
+  padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.hinge-ribbon {
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* Barre en verre transparent flottant : on devine le contenu derrière + reflet sur le bord */
+.tab-bar {
+  left: 14px !important;
+  right: 14px !important;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  max-width: 404px;
+  margin: 0 auto;
+  height: 68px !important;
+  padding: 5px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(232, 246, 250, 0.28) 54%,
+    rgba(248, 253, 255, 0.38) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(14px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(185%) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -1.5px 2px rgba(9, 54, 66, 0.13),
+    inset 1.5px 0 1.5px rgba(255, 255, 255, 0.56),
+    inset -1.5px 0 1.5px rgba(255, 255, 255, 0.56),
+    0 14px 34px rgba(8, 38, 48, 0.16),
+    0 2px 8px rgba(8, 38, 48, 0.08) !important;
+  overflow: hidden;
+}
+
+/* Fin reflet lumineux spéculaire sur le bord supérieur du verre */
+.tab-bar::before {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 22px;
+  right: 22px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.95) 28%,
+    rgba(255, 255, 255, 1) 50%,
+    rgba(255, 255, 255, 0.95) 72%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Bulle de verre bombée qui glisse d'un onglet à l'autre comme une goutte d'eau */
+.tab-bar-lens {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / 3);
+  pointer-events: none;
+  z-index: 0;
+  transform: translateX(0%);
+  transition: transform 380ms cubic-bezier(0.22, 1.12, 0.36, 1);
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.tab-bar-lens-drop {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background:
+    radial-gradient(ellipse 84% 46% at 50% 10%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.34) 55%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(220, 242, 248, 0.44) 68%, rgba(255, 255, 255, 0.66) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 2px 2.5px rgba(255, 255, 255, 1),
+    inset 0 -3px 5px rgba(10, 66, 80, 0.14),
+    0 4px 14px rgba(8, 46, 58, 0.13);
+  transform-origin: center center;
+}
+
+.tab-bar-lens.is-gliding .tab-bar-lens-drop {
+  animation: waterDropSquish 380ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes waterDropSquish {
+  0%   { transform: scaleX(1) scaleY(1); }
+  36%  { transform: scaleX(1.10) scaleY(0.92); }
+  74%  { transform: scaleX(0.97) scaleY(1.03); }
+  100% { transform: scaleX(1) scaleY(1); }
+}
+
+.tab-bar[data-active-idx="1"] .tab-bar-lens {
+  transform: translateX(100%);
+}
+
+.tab-bar[data-active-idx="2"] .tab-bar-lens {
+  transform: translateX(200%);
+}
+
+/* Boutons & libellés ultra-lisibles en clair */
+.tab-bar .tab-btn {
+  position: relative;
+  z-index: 1;
+  gap: 2px;
+  padding: 4px 2px 3px;
+  border-radius: 999px;
+  color: #1A3C46;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
+  transition: color 200ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+.tab-bar .tab-btn.is-active {
+  color: #06242C !important;
+  font-weight: 700;
+}
+
+.tab-bar .tab-btn:active {
+  transform: scale(0.95);
+}
+
+.tab-obj {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px rgba(8, 40, 50, 0.16));
+  transform-origin: center center;
+}
+
+/* Variante SOMBRE (Bassin mode Nuit) : verre transparent nocturne + bulle bombée + noms nets */
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 52, 66, 0.44) 0%,
+    rgba(8, 28, 38, 0.50) 56%,
+    rgba(14, 44, 58, 0.46) 100%
+  ) !important;
+  border-color: rgba(186, 236, 248, 0.34) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(220, 248, 255, 0.38),
+    inset 0 -1.5px 2px rgba(0, 0, 0, 0.44),
+    inset 1px 0 1px rgba(186, 236, 248, 0.20),
+    inset -1px 0 1px rgba(186, 236, 248, 0.20),
+    0 14px 34px rgba(2, 12, 18, 0.48) !important;
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar::before {
+  background: linear-gradient(
+    90deg,
+    rgba(186, 236, 248, 0) 0%,
+    rgba(216, 248, 255, 0.65) 30%,
+    rgba(235, 252, 255, 0.85) 50%,
+    rgba(216, 248, 255, 0.65) 70%,
+    rgba(186, 236, 248, 0) 100%
+  );
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar-lens-drop {
+  background:
+    radial-gradient(ellipse 84% 48% at 50% 10%, rgba(214, 248, 255, 0.40) 0%, rgba(126, 224, 240, 0.14) 55%, rgba(126, 224, 240, 0) 100%),
+    linear-gradient(180deg, rgba(126, 222, 240, 0.26) 0%, rgba(36, 114, 134, 0.30) 70%, rgba(154, 234, 248, 0.22) 100%);
+  border-color: rgba(196, 242, 252, 0.48);
+  box-shadow:
+    inset 0 2px 2px rgba(226, 250, 255, 0.50),
+    inset 0 -3px 5px rgba(2, 14, 20, 0.42),
+    0 4px 14px rgba(2, 14, 20, 0.34);
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar .tab-btn {
+  color: rgba(226, 244, 250, 0.86);
+  text-shadow: 0 1px 3px rgba(3, 16, 24, 0.72);
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar .tab-btn.is-active {
+  color: #FFFFFF !important;
+}
+
+/* ============================================================================
+   ANIMATIONS AU TOUCHER UNIQUEMENT (< 1 s, 1 seule fois, puis retour au calme)
+   ============================================================================ */
+
+/* 1. Comptoir : une touche s'enfonce + léger éclat d'écran (540 ms) */
+.tab-btn.is-tab-anim .tab-obj-comptoir .calc-key-press {
+  transform-box: fill-box;
+  transform-origin: center center;
+  animation: calcKeyDepress 540ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.tab-btn.is-tab-anim .tab-obj-comptoir .calc-screen-glow {
+  animation: calcScreenPulse 540ms ease-out 1;
+}
+
+@keyframes calcKeyDepress {
+  0%   { transform: translateY(0) scale(1); }
+  35%  { transform: translateY(1.8px) scale(0.86); }
+  72%  { transform: translateY(-0.3px) scale(1.03); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes calcScreenPulse {
+  0%   { opacity: 0.45; }
+  38%  { opacity: 1; }
+  100% { opacity: 0.45; }
+}
+
+/* 2. Bassin : la carpe koï donne un coup de queue souple (640 ms) */
+.tab-btn.is-tab-anim .tab-obj-bassin .koi-swim-group {
+  transform-box: view-box;
+  transform-origin: 18px 16px;
+  animation: koiSingleSwim 640ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.tab-btn.is-tab-anim .tab-obj-bassin .koi-tail-group {
+  transform-box: view-box;
+  transform-origin: 10.6px 16.4px;
+  animation: koiTailFlick 640ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.tab-btn.is-tab-anim .tab-obj-bassin .koi-ripple {
+  transform-box: view-box;
+  transform-origin: 16.5px 25.5px;
+  animation: koiWaterRing 640ms ease-out 1;
+}
+
+@keyframes koiSingleSwim {
+  0%   { transform: translateX(0) rotate(0deg); }
+  32%  { transform: translateX(2.4px) translateY(-0.8px) rotate(-5deg); }
+  68%  { transform: translateX(-0.6px) rotate(2.5deg); }
+  100% { transform: translateX(0) rotate(0deg); }
+}
+
+@keyframes koiTailFlick {
+  0%   { transform: rotate(0deg); }
+  26%  { transform: rotate(22deg); }
+  58%  { transform: rotate(-16deg); }
+  82%  { transform: rotate(6deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes koiWaterRing {
+  0%   { transform: scale(0.55); opacity: 0; }
+  30%  { opacity: 0.55; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+
+/* 3. Miroir : une goutte d'aquarelle s'étale puis se stabilise (640 ms) */
+.tab-btn.is-tab-anim .tab-obj-miroir .palette-hero-drop {
+  transform-box: view-box;
+  transform-origin: 15.8px 21.4px;
+  animation: pigmentDropSquash 640ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+.tab-btn.is-tab-anim .tab-obj-miroir .palette-drop-spread {
+  transform-box: view-box;
+  transform-origin: 15.8px 21.4px;
+  animation: pigmentWatercolorBloom 640ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@keyframes pigmentDropSquash {
+  0%   { transform: scale(1, 1); }
+  36%  { transform: scale(1.36, 1.24); }
+  74%  { transform: scale(0.96, 0.98); }
+  100% { transform: scale(1, 1); }
+}
+
+@keyframes pigmentWatercolorBloom {
+  0%   { transform: scale(0.9); opacity: 0; }
+  38%  { transform: scale(1.95); opacity: 0.42; }
+  100% { transform: scale(2.45); opacity: 0; }
+}
+
+/* Respect strict de « Réduire les animations » et « Réduire la transparence » */
+@media (prefers-reduced-motion: reduce) {
+  .tab-bar-lens,
+  .tab-bar-lens-drop,
+  .tab-btn.is-tab-anim .tab-obj-comptoir .calc-key-press,
+  .tab-btn.is-tab-anim .tab-obj-comptoir .calc-screen-glow,
+  .tab-btn.is-tab-anim .tab-obj-bassin .koi-swim-group,
+  .tab-btn.is-tab-anim .tab-obj-bassin .koi-tail-group,
+  .tab-btn.is-tab-anim .tab-obj-bassin .koi-ripple,
+  .tab-btn.is-tab-anim .tab-obj-miroir .palette-hero-drop,
+  .tab-btn.is-tab-anim .tab-obj-miroir .palette-drop-spread {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .tab-bar {
+    background: #F1F8FA !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar {
+    background: #10323F !important;
+  }
+}

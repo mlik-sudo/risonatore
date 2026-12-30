@@ -173,7 +173,7 @@ async function init() {
       window.location.reload();
     });
     navigator.serviceWorker
-      .register('./sw.js?v=2.5')
+      .register('./sw.js?v=2.6')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -214,29 +214,43 @@ function bindGlobalEvents() {
   });
 
   const tabBarEl = document.querySelector('.tab-bar');
+  const tabLensEl = tabBarEl?.querySelector('.tab-bar-lens');
   const tabOrder = ['comptoir', 'bassin', 'miroir'];
+  let glideTimer = null;
   els.tabBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
+      const prevTab = state.activeTab;
       state.activeTab = btn.dataset.tab;
       const activeIdx = Math.max(0, tabOrder.indexOf(state.activeTab));
       if (tabBarEl) tabBarEl.dataset.activeIdx = String(activeIdx);
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (tabLensEl && prevTab !== state.activeTab && !reducedMotion) {
+        tabLensEl.classList.remove('is-gliding');
+        void tabLensEl.offsetWidth;
+        tabLensEl.classList.add('is-gliding');
+        clearTimeout(glideTimer);
+        glideTimer = setTimeout(() => tabLensEl.classList.remove('is-gliding'), 420);
+      }
       els.tabBtns.forEach((b) => {
         const active = b.dataset.tab === state.activeTab;
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', String(active));
         b.classList.remove('is-tab-anim');
       });
-      if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-        void btn.offsetWidth;
-        btn.classList.add('is-tab-anim');
-        clearTimeout(btn._animTimer);
-        btn._animTimer = setTimeout(() => btn.classList.remove('is-tab-anim'), 360);
-      }
       Object.entries(els.views).forEach(([k, sec]) => {
         sec.classList.toggle('is-active', k === state.activeTab);
       });
       if (state.activeTab !== 'bassin') stopBassinAnimation();
       renderAll();
+      if (!reducedMotion) {
+        requestAnimationFrame(() => {
+          btn.classList.remove('is-tab-anim');
+          void btn.offsetWidth;
+          btn.classList.add('is-tab-anim');
+          clearTimeout(btn._animTimer);
+          btn._animTimer = setTimeout(() => btn.classList.remove('is-tab-anim'), 760);
+        });
+      }
     });
   });
 
