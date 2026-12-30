@@ -4315,3 +4315,89 @@ body.bassin-fullscreen-active .tab-bar {
     background: #10323F !important;
   }
 }
+
+
+/* ============================================================================
+   V2.8 — VÉRIFICATION FINALE : PADDING BAS, VOILE LIBELLÉS & CONTOUR SOLEIL/LUNE
+   ============================================================================ */
+
+/* 1. Espace bas uniforme sur Comptoir, Bassin et Miroir (sans double empilement) */
+.main-content {
+  padding-bottom: 18px !important;
+}
+
+#view-comptoir,
+#view-bassin,
+#view-miroir {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px) !important;
+}
+
+/* 2. Léger voile doux sous les noms Comptoir, Bassin et Miroir (lisibles sur verre transparent) */
+.tab-bar .tab-btn > span {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  line-height: 1.25;
+  background: rgba(255, 255, 255, 0.44);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.42);
+}
+
+.tab-bar .tab-btn.is-active > span {
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar .tab-btn > span {
+  background: rgba(6, 26, 36, 0.46);
+  box-shadow: 0 0 8px rgba(4, 18, 26, 0.44);
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar .tab-btn.is-active > span {
+  background: rgba(6, 26, 36, 0.58);
+}
+
+/* 3. Interrupteur Soleil/Lune : même hauteur (34 px) et même contour exact que Biodôme et Son */
+#view-bassin .aquarium-pill,
+#view-bassin .aquarium-icon-btn,
+#view-bassin .celestial-toggle {
+  height: 34px !important;
+  min-height: 34px !important;
+  box-sizing: border-box;
+}
+
+#view-bassin .celestial-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#view-bassin .celestial-track {
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(8, 34, 44, 0.24),
+    0 4px 14px rgba(6, 28, 36, 0.20) !important;
+}
+
+#view-bassin .celestial-toggle.is-night .celestial-track {
+  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(8, 34, 44, 0.24),
+    0 4px 14px rgba(6, 28, 36, 0.20) !important;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .tab-bar {
+    background: #F1F8FA !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .tab-bar .tab-btn > span {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar {
+    background: #10323F !important;
+  }
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.7-tabbar-glass-koi';
+const CACHE_NAME = 'risonatore-v2.8-polish-veil-contour';
 const CORE_ASSETS = [
   './',
   './index.html',
