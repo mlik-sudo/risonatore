@@ -168,6 +168,8 @@ export function computeShiftSummary(groups, museumFilter = null, nowMs = Date.no
   const pendingGroups = list.filter(
     (g) => g.status === GROUP_STATUS.ATTENDU || g.status === GROUP_STATUS.EN_CAISSE
   );
+  const absentGroups = list.filter((g) => g.status === GROUP_STATUS.ABSENT);
+  const demandingGroups = list.filter((g) => Boolean(g.isDemanding));
   const latePending = pendingGroups.filter((g) => {
     const p = computePunctuality(g.scheduledTime, nowMs);
     return p.status === 'en_retard';
@@ -181,6 +183,7 @@ export function computeShiftSummary(groups, museumFilter = null, nowMs = Date.no
   let totalNetPaying = 0;
   let totalGroupGratuities = 0;
   const billingDurationsSec = [];
+  const lateVisitedGroups = [];
 
   for (const g of visitedGroups) {
     totalRealVisitors += Number(g.lastCalculation?.totalPresent || 0);
@@ -197,8 +200,27 @@ export function computeShiftSummary(groups, museumFilter = null, nowMs = Date.no
     else if (punct?.status === 'en_retard') {
       lateArrivedCount++;
       totalLateMinutes += Number(punct.deltaMin || 0);
+      lateVisitedGroups.push({
+        id: g.id,
+        reservationId: g.reservationId || 'IMPRÉVU ==',
+        groupName: g.groupName || 'Groupe sans nom',
+        deltaMin: Number(punct.deltaMin || 0),
+        scheduledTime: g.scheduledTime || null
+      });
     }
   }
+
+  const longestGroups = visitedGroups
+    .filter((g) => Number.isFinite(g.billingDurationSec) && g.billingDurationSec > 0)
+    .sort((a, b) => b.billingDurationSec - a.billingDurationSec)
+    .slice(0, 5)
+    .map((g) => ({
+      id: g.id,
+      reservationId: g.reservationId || 'IMPRÉVU ==',
+      groupName: g.groupName || 'Groupe sans nom',
+      durationSec: g.billingDurationSec,
+      isDemanding: Boolean(g.isDemanding)
+    }));
 
   const avgBillingSec =
     billingDurationsSec.length > 0
@@ -214,6 +236,8 @@ export function computeShiftSummary(groups, museumFilter = null, nowMs = Date.no
     walkIns,
     visitedCount: visitedGroups.length,
     pendingCount: pendingGroups.length,
+    absentCount: absentGroups.length,
+    demandingCount: demandingGroups.length,
     latePendingCount: latePending,
     noShowCandidateCount: list.filter((g) => g.source === 'master' && (g.status === GROUP_STATUS.ATTENDU || g.status === GROUP_STATUS.ABSENT)).length,
     punctuality: {
@@ -222,6 +246,20 @@ export function computeShiftSummary(groups, museumFilter = null, nowMs = Date.no
       late: lateArrivedCount,
       avgLateMin
     },
+    lateVisitedGroups: lateVisitedGroups.sort((a, b) => b.deltaMin - a.deltaMin),
+    absentGroups: absentGroups.map((g) => ({
+      id: g.id,
+      reservationId: g.reservationId || 'IMPRÉVU ==',
+      groupName: g.groupName || 'Groupe sans nom',
+      scheduledTime: g.scheduledTime || null
+    })),
+    demandingGroups: demandingGroups.map((g) => ({
+      id: g.id,
+      reservationId: g.reservationId || 'IMPRÉVU ==',
+      groupName: g.groupName || 'Groupe sans nom',
+      demandingNote: g.demandingNote || ''
+    })),
+    longestGroups,
     avgBillingSec,
     billedSampleCount: billingDurationsSec.length,
     totalRealVisitors,

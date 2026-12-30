@@ -17,6 +17,7 @@ import { runLocalPhotoOcr } from '../ingestion/photoOcr.js';
 import { RisonatoreStore, getTodayISO } from '../store/db.js';
 import {
   GROUP_STATUS,
+  parseTimeToMin,
   computePunctuality,
   startGroupTimer,
   pauseGroupTimer,
@@ -36,7 +37,7 @@ import {
   escapeHtml,
   formatFrenchDate
 } from './icons.js';
-import { EMOTION_PIGMENTS, getEmotionMeta } from '../viz/fluxEngine.js';
+import { EMOTION_PIGMENTS, getEmotionMeta, computeEmotionSynthesis } from '../viz/fluxEngine.js';
 import { renderBassinView, stopBassinAnimation } from './bassinView.js';
 import { renderMiroirView, currentMinuteOfDay } from './miroirView.js';
 
@@ -51,8 +52,12 @@ const state = {
     cdjVilleDivisor: 11
   },
   activeTab: 'comptoir',
-  filter: 'all', // 'all' | 'pending' | 'late' | 'visited'
+  comptoirSubTab: 'master', // 'master' | 'audit'
+  feedCardOpen: true,
+  filter: 'all', // 'pending' | 'visited' | 'absent' | 'all'
+  sortBy: 'time', // 'time' | 'category'
   searchQuery: '',
+  bilanIncludePrivate: false,
   groups: [],
   // Active counter sheet state
   editingGroupId: null,
@@ -245,14 +250,13 @@ function renderAll() {
 }
 
 // ============================================================================
-// VIEW 1 : COMPTOIR (Register + Shift KPI 2x2 + Scan Mode)
+// VIEW 1 : COMPTOIR (Master du jour | Vérifier & Audit)
 // ============================================================================
 function getFilteredGroups() {
   const m = state.settings.activeMuseum;
   const q = state.searchQuery.trim().toLowerCase();
-  const nowMs = Date.now();
 
-  return state.groups.filter((g) => {
+  const filtered = state.groups.filter((g) => {
     if (m !== 'all') {
       const matchesMuseum =
         g.museum === m || (Array.isArray(g.multiSiteMuseums) && g.multiSiteMuseums.includes(m));
@@ -260,86 +264,207 @@ function getFilteredGroups() {
     }
 
     if (q) {
-      const hay = `${g.reservationId || ''} ${g.groupName || ''} ${g.orderNumber || ''} ${(g.notes || []).join(' ')}`.toLowerCase();
+      const hay = `${g.reservationId || ''} ${g.groupName || ''} ${g.orderNumber || ''} ${groupTypeLabel(g.groupType)} ${(g.notes || []).join(' ')}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
 
     if (state.filter === 'pending') {
       return g.status === GROUP_STATUS.ATTENDU || g.status === GROUP_STATUS.EN_CAISSE;
     }
-    if (state.filter === 'late') {
-      if (g.status === GROUP_STATUS.VISITE || g.status === GROUP_STATUS.FIN_DE_VISITE) {
-        return g.arrivalPunctuality?.status === 'en_retard';
-      }
-      return computePunctuality(g.scheduledTime, nowMs).status === 'en_retard';
-    }
     if (state.filter === 'visited') {
       return g.status === GROUP_STATUS.VISITE || g.status === GROUP_STATUS.FIN_DE_VISITE;
     }
+    if (state.filter === 'absent') {
+      return g.status === GROUP_STATUS.ABSENT;
+    }
     return true;
   });
+
+  return filtered.sort((a, b) => {
+    if (state.sortBy === 'category') {
+      const ca = groupTypeLabel(a.groupType).localeCompare(groupTypeLabel(b.groupType), 'fr');
+      if (ca !== 0) return ca;
+    }
+    const ta = parseTimeToMin(a.scheduledTime) ?? 9999;
+    const tb = parseTimeToMin(b.scheduledTime) ?? 9999;
+    if (ta !== tb) return ta - tb;
+    return String(a.groupName || '').localeCompare(String(b.groupName || ''), 'fr');
+  });
+}
+
+function renderAuditWorkspaceHtml() {
+  const results = state.auditResults;
+  const resultsHtml = results
+    ? results
+        .map((r) => {
+          const stClass = r.audit.status === 'ANOMALIE' ? 'is-anomalie' : r.audit.status === 'CONFORME' ? 'is-conforme' : '';
+          const badgeClass = r.audit.status === 'ANOMALIE' ? 'badge-alert' : r.audit.status === 'CONFORME' ? 'badge-ok' : 'badge-warn';
+          return `
+          <div class="audit-card ${stClass}">
+            <div class="group-card-top">
+              <div class="group-id-line">
+                <span class="res-id">${escapeHtml(r.parsed.reservationId || `Page ${r.pageIndex}`)}</span>
+                <span class="group-time">${escapeHtml(r.parsed.documentType)}</span>
+              </div>
+              <span class="badge ${badgeClass}">${escapeHtml(r.audit.status)}</span>
+            </div>
+            <div class="group-meta-row">
+              ${r.masterMatched ? '<span class="badge badge-primary">Croisé avec Master</span>' : '<span class="badge badge-neutral">Hors Master</span>'}
+              ${r.audit.museumSummaries.map((m) => `<span class="badge badge-neutral tabular">${escapeHtml(museumLabel(m.museum))} : ${m.netPaying} pay. + ${m.actualGroupGratuities} grat. (att. ${m.expectedGroupGratuities})</span>`).join('')}
+            </div>
+            ${
+              r.audit.findings.length > 0
+                ? `<div class="alert-stack">${r.audit.findings
+                    .map(
+                      (f) =>
+                        `<div class="alert-box is-${f.severity === 'error' ? 'alert' : f.severity}">${escapeHtml(f.message)}</div>`
+                    )
+                    .join('')}</div>`
+                : '<div class="alert-box is-info">Aucune anomalie détectée sur cette facturation.</div>'
+            }
+          </div>
+        `;
+        })
+        .join('')
+    : '';
+
+  const uncertainHtml =
+    state.auditUncertainLines.length > 0
+      ? `
+      <div class="alert-box is-warn">
+        <strong>Zones OCR incertaines à vérifier à l’œil (${state.auditUncertainLines.length}) :</strong>
+        ${state.auditUncertainLines.slice(0, 4).map((u) => `<div>« ${escapeHtml(u.text)} » (${Math.round(u.confidence * 100)} %)</div>`).join('')}
+      </div>
+    `
+      : '';
+
+  return `
+    <div class="card" style="display:flex;flex-direction:column;gap:12px">
+      <div>
+        <h2 style="margin:0 0 2px;font-size:16px;font-weight:700">Vérifier une facturation</h2>
+        <p style="margin:0;font-size:13px;color:var(--color-text-secondary)">Contrôle gratuités, frais de service 0–4, XTRA, TP & croisement Master par # résa.</p>
+      </div>
+      <div class="file-drop-grid">
+        <label class="file-btn">
+          <span>Photo écran / papier</span>
+          <span class="file-btn-sub">Anti-moiré LCD + PP-OCR</span>
+          <input type="file" id="inlineAuditPhotoInput" accept="image/*" capture="environment" />
+        </label>
+        <label class="file-btn">
+          <span>PDF Preuve / Demande</span>
+          <span class="file-btn-sub">1 ou plusieurs pages</span>
+          <input type="file" id="inlineAuditPdfInput" accept="application/pdf,.pdf" />
+        </label>
+      </div>
+
+      ${state.auditStatus ? `<div class="status-banner">${escapeHtml(state.auditStatus)}</div>` : ''}
+      ${uncertainHtml}
+      ${resultsHtml}
+
+      <details>
+        <summary style="font-size:13px;font-weight:600;color:var(--color-secondary);cursor:pointer">Ou coller le texte d’une facture / écran Galaxy</summary>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+          <textarea id="inlineAuditPasteArea" class="paste-area" placeholder="Coller ici le contenu d’une Preuve de paiement ou d’un écran Galaxy…"></textarea>
+          <button type="button" id="inlineRunAuditPasteBtn" class="btn btn-secondary btn-sm">Lancer la vérification</button>
+        </div>
+      </details>
+    </div>
+  `;
 }
 
 function renderComptoir() {
   const summary = computeShiftSummary(state.groups, state.settings.activeMuseum);
   const visibleGroups = getFilteredGroups();
   const isScan = state.settings.stationMode === 'scan';
+  const isMasterTab = state.comptoirSubTab === 'master';
 
-  const avgDurLabel = summary.avgBillingSec !== null ? formatDurationMMSS(summary.avgBillingSec) : '--:--';
-  const punctText =
-    summary.visitedCount > 0
-      ? `${summary.punctuality.onTime + summary.punctuality.early} à l’h. · ${summary.punctuality.late} ret.`
-      : 'Aucun passage';
-
-  const html = `
-    <div class="kpi-grid-2x2" aria-label="Indicateurs du quart">
-      <button type="button" class="kpi-card" data-open-drawer="bilan">
-        <span class="kpi-label">Groupes passés</span>
-        <span class="kpi-value">${summary.visitedCount} <span style="font-size:15px;font-weight:500;color:var(--color-text-secondary)">/ ${summary.totalGroups}</span></span>
-        <span class="kpi-sub">${summary.pendingCount} attendu(s) · Bilan</span>
+  const subTabsHtml = `
+    <div class="subtab-bar" role="tablist" aria-label="Espace Comptoir">
+      <button type="button" role="tab" class="subtab-btn ${isMasterTab ? 'is-active' : ''}" data-comptoir-subtab="master" aria-selected="${isMasterTab}">
+        Master du jour
       </button>
-      <button type="button" class="kpi-card" data-open-drawer="bilan">
-        <span class="kpi-label">Visiteurs réels</span>
-        <span class="kpi-value">${summary.totalRealVisitors}</span>
-        <span class="kpi-sub">${summary.totalNetPaying} payants · ${summary.totalGroupGratuities} grat.</span>
-      </button>
-      <button type="button" class="kpi-card" data-open-drawer="bilan">
-        <span class="kpi-label">Ponctualité</span>
-        <span class="kpi-value" style="font-size:16px;padding-top:4px">${escapeHtml(punctText)}</span>
-        <span class="kpi-sub">${summary.latePendingCount > 0 ? `${summary.latePendingCount} attendu(s) en retard` : 'Flux calme'}</span>
-      </button>
-      <button type="button" class="kpi-card" data-open-drawer="bilan">
-        <span class="kpi-label">Moy. facturation</span>
-        <span class="kpi-value">${avgDurLabel}</span>
-        <span class="kpi-sub">${summary.billedSampleCount} dossier(s) · privé</span>
+      <button type="button" role="tab" class="subtab-btn ${!isMasterTab ? 'is-active' : ''}" data-comptoir-subtab="audit" aria-selected="${!isMasterTab}">
+        Vérifier & Audit
       </button>
     </div>
+  `;
+
+  if (!isMasterTab) {
+    els.views.comptoir.innerHTML = `${subTabsHtml}${renderAuditWorkspaceHtml()}`;
+    bindComptoirSubTabs();
+    bindInlineAuditEvents();
+    return;
+  }
+
+  const feedCardHtml = `
+    <section class="card feed-card">
+      <button type="button" id="toggleFeedCardBtn" class="feed-card-head" aria-expanded="${state.feedCardOpen}">
+        <span>Alimenter la journée</span>
+        <span class="feed-chevron">${state.feedCardOpen ? '▴' : '▾'}</span>
+      </button>
+      ${
+        state.feedCardOpen
+          ? `
+            <div class="feed-card-body">
+              <div class="file-drop-grid">
+                <button type="button" id="quickPhotoMasterBtn" class="file-btn">
+                  <span>Prendre photo</span>
+                  <span class="file-btn-sub">Master papier</span>
+                </button>
+                <button type="button" id="quickPdfMasterBtn" class="file-btn">
+                  <span>Importer PDF</span>
+                  <span class="file-btn-sub">Fichier local</span>
+                </button>
+              </div>
+              <div class="feed-card-links">
+                <button type="button" id="openImportMasterBtn" class="text-link-btn">Choisir photos déjà prises / coller texte</button>
+                ${state.groups.length === 0 ? `<button type="button" id="loadDemoBtn" class="text-link-btn">Journée démo</button>` : ''}
+              </div>
+            </div>
+          `
+          : ''
+      }
+    </section>
+  `;
+
+  const html = `
+    ${subTabsHtml}
+    ${isScan ? '<div class="status-banner" style="margin-bottom:10px">Mode Scan / Compostage actif (modifiable dans Réglages)</div>' : ''}
+    ${feedCardHtml}
 
     <div class="comptoir-actions">
       <div class="search-row">
-        <input
-          id="groupSearchInput"
-          type="search"
-          class="search-input"
-          placeholder="# résa ou nom de groupe…"
-          value="${escapeHtml(state.searchQuery)}"
-          aria-label="Chercher un groupe"
-        />
-        <button type="button" id="newWalkinBtn" class="btn btn-primary" style="flex-shrink:0;padding:0 14px">
-          + Imprévu
-        </button>
-      </div>
-
-      <div class="tool-row-2">
-        <button type="button" id="openImportMasterBtn" class="btn btn-secondary btn-sm">Importer Master</button>
-        <button type="button" id="openAuditBillingBtn" class="btn btn-secondary btn-sm">Vérifier facture</button>
+        <div class="search-wrap">
+          <input
+            id="groupSearchInput"
+            type="search"
+            class="search-input"
+            placeholder="Groupe : nom, # résa ou dictée…"
+            value="${escapeHtml(state.searchQuery)}"
+            aria-label="Chercher un groupe"
+          />
+          <button type="button" id="searchVoiceBtn" class="search-mic-btn" title="Recherche vocale" aria-label="Recherche vocale">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+              <path d="M5 10a7 7 0 0 0 14 0"></path>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+          </button>
+        </div>
       </div>
 
       <div class="filter-strip" role="group" aria-label="Filtres de liste">
-        ${renderFilterChip('all', `Tous (${summary.totalGroups})`)}
-        ${renderFilterChip('pending', `Attendus (${summary.pendingCount})`)}
-        ${renderFilterChip('late', `En retard (${summary.latePendingCount + summary.punctuality.late})`)}
-        ${renderFilterChip('visited', `Passés (${summary.visitedCount})`)}
+        ${renderFilterChip('pending', `${summary.pendingCount} Attendus`)}
+        ${renderFilterChip('visited', `${summary.visitedCount} Passés`)}
+        ${renderFilterChip('absent', `${summary.absentCount} Absents`)}
+        ${renderFilterChip('all', `${summary.totalGroups} Tous`)}
+      </div>
+
+      <div class="sort-strip">
+        <span>Ranger par :</span>
+        <button type="button" class="sort-link ${state.sortBy === 'time' ? 'is-active' : ''}" data-sort="time">heure</button>
+        <span aria-hidden="true">|</span>
+        <button type="button" class="sort-link ${state.sortBy === 'category' ? 'is-active' : ''}" data-sort="category">catégorie</button>
       </div>
     </div>
 
@@ -348,13 +473,31 @@ function renderComptoir() {
         ? renderEmptyState(state.groups.length === 0)
         : `<div class="group-list">${visibleGroups.map((g) => renderGroupCard(g, isScan)).join('')}</div>`
     }
+
+    <div class="comptoir-bottom-actions">
+      <button type="button" id="newWalkinBtn" class="btn btn-primary btn-block">+ Ajouter un groupe imprévu</button>
+      <div class="tool-row-2">
+        <button type="button" data-open-drawer="bilan" class="btn btn-secondary btn-sm">Bilan du jour</button>
+        <button type="button" data-open-drawer="historique" class="btn btn-secondary btn-sm">Historique (${summary.visitedCount})</button>
+      </div>
+    </div>
   `;
 
   els.views.comptoir.innerHTML = html;
+  bindComptoirSubTabs();
 
   // Bind comptoir events
-  els.views.comptoir.querySelectorAll('[data-open-drawer="bilan"]').forEach((b) => {
-    b.addEventListener('click', () => openDrawer('bilan'));
+  els.views.comptoir.querySelector('#toggleFeedCardBtn')?.addEventListener('click', () => {
+    state.feedCardOpen = !state.feedCardOpen;
+    renderComptoir();
+  });
+
+  els.views.comptoir.querySelector('#quickPhotoMasterBtn')?.addEventListener('click', () => openDrawer('import_master'));
+  els.views.comptoir.querySelector('#quickPdfMasterBtn')?.addEventListener('click', () => openDrawer('import_master'));
+  els.views.comptoir.querySelector('#openImportMasterBtn')?.addEventListener('click', () => openDrawer('import_master'));
+
+  els.views.comptoir.querySelectorAll('[data-open-drawer]').forEach((b) => {
+    b.addEventListener('click', () => openDrawer(b.dataset.openDrawer));
   });
 
   const searchInput = els.views.comptoir.querySelector('#groupSearchInput');
@@ -368,15 +511,42 @@ function renderComptoir() {
     }
   });
 
+  els.views.comptoir.querySelector('#searchVoiceBtn')?.addEventListener('click', () => {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      showToast('Dictée vocale non supportée sur ce navigateur');
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = 'fr-CA';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (ev) => {
+      const txt = ev.results?.[0]?.[0]?.transcript || '';
+      if (txt) {
+        state.searchQuery = txt.replace(/\s+/g, ' ').trim();
+        renderComptoir();
+      }
+    };
+    rec.onerror = () => showToast('Dictée interrompue');
+    rec.start();
+    showToast('Écoute en cours… dis un nom ou un # de réservation');
+  });
+
   els.views.comptoir.querySelector('#newWalkinBtn')?.addEventListener('click', () => openWalkinSheet());
-  els.views.comptoir.querySelector('#openImportMasterBtn')?.addEventListener('click', () => openDrawer('import_master'));
-  els.views.comptoir.querySelector('#openAuditBillingBtn')?.addEventListener('click', () => openDrawer('audit_billing'));
   els.views.comptoir.querySelector('#emptyWalkinBtn')?.addEventListener('click', () => openWalkinSheet());
   els.views.comptoir.querySelector('#loadDemoBtn')?.addEventListener('click', loadDemoShift);
 
   els.views.comptoir.querySelectorAll('[data-filter]').forEach((chip) => {
     chip.addEventListener('click', () => {
       state.filter = chip.dataset.filter;
+      renderComptoir();
+    });
+  });
+
+  els.views.comptoir.querySelectorAll('[data-sort]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.sortBy = btn.dataset.sort;
       renderComptoir();
     });
   });
@@ -416,6 +586,70 @@ function renderComptoir() {
       await state.store.saveGroup(g);
       showToast(g.binNumber ? `Bac #${g.binNumber} enregistré` : 'Numéro de bac effacé');
     });
+  });
+}
+
+function bindComptoirSubTabs() {
+  els.views.comptoir.querySelectorAll('[data-comptoir-subtab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.comptoirSubTab = btn.dataset.comptoirSubtab;
+      renderComptoir();
+    });
+  });
+}
+
+function bindInlineAuditEvents() {
+  els.views.comptoir.querySelector('#inlineAuditPdfInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      state.auditResults = null;
+      state.auditUncertainLines = [];
+      state.auditStatus = 'Lecture PDF de facturation…';
+      renderComptoir();
+      const { pages } = await extractTextPagesFromPdfFile(file);
+      state.auditResults = parseAndAuditBillingDocuments(pages, state.rules, state.groups);
+      state.auditStatus = `${pages.length} page(s) vérifiée(s).`;
+      renderComptoir();
+    } catch (err) {
+      state.auditStatus = `Erreur PDF : ${err.message}`;
+      renderComptoir();
+    }
+  });
+
+  els.views.comptoir.querySelector('#inlineAuditPhotoInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      state.auditResults = null;
+      state.auditUncertainLines = [];
+      state.auditStatus = 'Prétraitement anti-moiré & PP-OCR local…';
+      renderComptoir();
+      const ocr = await runLocalPhotoOcr(file, {
+        screenMode: true,
+        autoCropWhiteSheet: true,
+        onStatus: (st) => {
+          const b = els.views.comptoir.querySelector('.status-banner');
+          if (b) b.textContent = st;
+        }
+      });
+      state.auditUncertainLines = ocr.uncertainLines;
+      state.auditResults = parseAndAuditBillingDocuments([ocr.text], state.rules, state.groups);
+      state.auditStatus = 'Photo analysée localement.';
+      renderComptoir();
+    } catch (err) {
+      state.auditStatus = `Erreur PP-OCR : ${err.message}`;
+      renderComptoir();
+    }
+  });
+
+  els.views.comptoir.querySelector('#inlineRunAuditPasteBtn')?.addEventListener('click', () => {
+    const txt = els.views.comptoir.querySelector('#inlineAuditPasteArea')?.value || '';
+    if (!txt.trim()) return;
+    state.auditUncertainLines = [];
+    state.auditResults = parseAndAuditBillingDocuments([txt], state.rules, state.groups);
+    state.auditStatus = 'Vérification terminée.';
+    renderComptoir();
   });
 }
 
@@ -501,6 +735,7 @@ function renderGroupCard(g, isScan) {
         ${g.visitOrderIndex >= 2 ? '<span class="badge badge-alert">XTRA · 2e+ site</span>' : isMultiSite ? '<span class="badge badge-warn">Multi-sites</span>' : ''}
         ${g.viaTourOperator || g.groupType === GROUP_TYPES.TOUR_OPERATEUR ? '<span class="badge badge-warn">TP · Facture aveugle</span>' : ''}
         ${g.isBillable ? '<span class="badge badge-primary">Facturable</span>' : ''}
+        ${g.isDemanding ? '<span class="badge badge-alert">Exigeant</span>' : ''}
         ${g.binNumber ? `<span class="badge badge-neutral mono">Bac #${escapeHtml(g.binNumber)}</span>` : ''}
         ${g.scannedAtMs && !isScan ? `<span class="badge badge-ok">Composté ${formatTimeHHMM(g.scannedAtMs)}</span>` : ''}
       </div>
@@ -547,6 +782,8 @@ function openWalkinSheet() {
     firstNationsAllCards: false,
     orderNumber: '',
     binNumber: '',
+    isDemanding: false,
+    demandingNote: '',
     notes: [],
     status: GROUP_STATUS.EN_CAISSE,
     scannedAtMs: null,
@@ -840,16 +1077,35 @@ function renderGroupSheet() {
             <input id="draftBinNumber" type="text" class="mono" value="${escapeHtml(d.binNumber || '')}" placeholder="Ex. 14" />
           </div>
         </div>
+
+        <div class="stepper-row" style="margin-top:10px">
+          <div class="stepper-info">
+            <span class="stepper-title">Groupe exigeant / interaction difficile</span>
+            <span class="stepper-hint">Apparaît dans le Volet 1 du bilan (0 donnée personnelle)</span>
+          </div>
+          <button type="button" id="toggleDemandingBtn" class="toggle-pill ${d.isDemanding ? 'is-on' : ''}">
+            ${d.isDemanding ? 'Oui' : 'Non'}
+          </button>
+        </div>
+        ${
+          d.isDemanding
+            ? `<div class="field" style="margin-top:6px">
+                <label for="draftDemandingNote">Note factuelle courte (sans nom de personne)</label>
+                <input id="draftDemandingNote" type="text" value="${escapeHtml(d.demandingNote || '')}" placeholder="Ex. Écart effectif important, tension horaire…" />
+              </div>`
+            : ''
+        }
       </div>
     </div>
 
     <div class="sheet-footer">
       <button type="button" id="validateBillingBtn" class="btn btn-primary btn-block">
-        Valider · Billets émis & signés
+        Valider et envoyer au Bassin
       </button>
       <div class="sheet-footer-row">
-        <button type="button" id="lateBillingBtn" class="btn btn-secondary btn-sm">Facturation fin de visite</button>
-        <button type="button" id="cancelSheetBtn" class="btn btn-ghost btn-sm">Annuler</button>
+        <button type="button" id="lateBillingBtn" class="btn btn-secondary btn-sm">Fin de visite</button>
+        <button type="button" id="markAbsentBtn" class="btn btn-ghost btn-sm" style="color:var(--status-alert)">${d.status === GROUP_STATUS.ABSENT ? 'Remettre attendu' : 'Absent'}</button>
+        <button type="button" id="cancelSheetBtn" class="btn btn-ghost btn-sm">Fermer</button>
       </div>
     </div>
   `;
@@ -1123,6 +1379,29 @@ function bindSheetEvents() {
     d.binNumber = e.target.value.trim();
   });
 
+  s.querySelector('#toggleDemandingBtn')?.addEventListener('click', () => {
+    d.isDemanding = !d.isDemanding;
+    if (!d.isDemanding) d.demandingNote = '';
+    renderGroupSheet();
+  });
+
+  s.querySelector('#draftDemandingNote')?.addEventListener('input', (e) => {
+    d.demandingNote = e.target.value;
+  });
+
+  s.querySelector('#markAbsentBtn')?.addEventListener('click', async () => {
+    d.status = d.status === GROUP_STATUS.ABSENT ? GROUP_STATUS.ATTENDU : GROUP_STATUS.ABSENT;
+    await state.store.saveGroup(d);
+    await state.store.appendEvent('group_status_changed', state.shiftDateISO, {
+      groupId: d.id,
+      status: d.status
+    });
+    state.groups = await state.store.listGroupsForDate(state.shiftDateISO);
+    closeGroupSheet();
+    renderAll();
+    showToast(d.status === GROUP_STATUS.ABSENT ? 'Groupe marqué absent' : 'Groupe remis en attendu');
+  });
+
   s.querySelectorAll('[data-cascade-bump]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const cat = btn.dataset.cascadeBump;
@@ -1289,6 +1568,11 @@ function openDrawer(mode) {
     return;
   }
 
+  if (mode === 'historique') {
+    renderHistoriqueDrawer();
+    return;
+  }
+
   if (mode === 'settings') {
     els.drawerSheet.innerHTML = `
       <div class="sheet-header">
@@ -1303,6 +1587,17 @@ function openDrawer(mode) {
       <div class="sheet-body">
         <div class="stepper-row">
           <div class="stepper-info">
+            <span class="stepper-title">Mode poste</span>
+            <span class="stepper-hint">Caisse (défaut) ou Scan / Compostage (# de Bac)</span>
+          </div>
+          <div class="segmented">
+            <button type="button" class="seg-btn ${state.settings.stationMode === 'caisse' ? 'is-active' : ''}" data-setting-station="caisse">Caisse</button>
+            <button type="button" class="seg-btn ${state.settings.stationMode === 'scan' ? 'is-active' : ''}" data-setting-station="scan">Scan</button>
+          </div>
+        </div>
+
+        <div class="stepper-row">
+          <div class="stepper-info">
             <span class="stepper-title">Chronomètre visible au comptoir</span>
             <span class="stepper-hint">Caché par défaut (tourne en silence pour le bilan privé)</span>
           </div>
@@ -1314,7 +1609,7 @@ function openDrawer(mode) {
         <div class="stepper-row">
           <div class="stepper-info">
             <span class="stepper-title">Ratio CDJ Ville de Montréal</span>
-            <span class="stepper-hint">Grille 2025 : 1/11e (option 1/10 selon fiche Rappels)</span>
+            <span class="stepper-hint">Grille 2025 : seuil 10 payants · gratuité 1/11e</span>
           </div>
           <div class="segmented">
             <button type="button" class="seg-btn ${state.settings.cdjVilleDivisor === 11 ? 'is-active' : ''}" data-cdj-div="11">1/11e</button>
@@ -1331,6 +1626,13 @@ function openDrawer(mode) {
     `;
 
     els.drawerSheet.querySelector('#closeDrawerBtn')?.addEventListener('click', closeDrawer);
+    els.drawerSheet.querySelectorAll('[data-setting-station]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        state.settings = await state.store.saveSettings({ stationMode: b.dataset.settingStation });
+        renderComptoir();
+        openDrawer('settings');
+      });
+    });
     els.drawerSheet.querySelector('#toggleShowTimerBtn')?.addEventListener('click', async () => {
       state.settings = await state.store.saveSettings({ showTimer: !state.settings.showTimer });
       openDrawer('settings');
@@ -1353,29 +1655,44 @@ function openDrawer(mode) {
       showToast('Registre du jour vidé');
     });
   } else {
-    const s = computeShiftSummary(state.groups, state.settings.activeMuseum);
-    const avg = s.avgBillingSec !== null ? formatDurationMMSS(s.avgBillingSec) : '--:--';
-    els.drawerSheet.innerHTML = `
-      <div class="sheet-header">
-        <div class="sheet-title-wrap">
-          <h2 id="drawerTitle" class="sheet-title">Bilan du quart</h2>
-          <span class="brand-sub">${escapeHtml(museumLabel(state.settings.activeMuseum))} · ${escapeHtml(formatFrenchDate(state.shiftDateISO))}</span>
-        </div>
-        <button type="button" id="closeDrawerBtn" class="icon-btn" aria-label="Fermer">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
+    renderBilanDrawer();
+  }
+}
+
+function renderBilanDrawer() {
+  const s = computeShiftSummary(state.groups, state.settings.activeMuseum);
+  const avg = s.avgBillingSec !== null ? formatDurationMMSS(s.avgBillingSec) : '--:--';
+  const emo = computeEmotionSynthesis(state.emotionDrops, []);
+  const includePrivate = Boolean(state.bilanIncludePrivate);
+
+  els.drawerSheet.innerHTML = `
+    <div class="sheet-header no-print">
+      <div class="sheet-title-wrap">
+        <h2 id="drawerTitle" class="sheet-title">Bilan du jour</h2>
+        <span class="brand-sub">${escapeHtml(museumLabel(state.settings.activeMuseum))} · ${escapeHtml(formatFrenchDate(state.shiftDateISO))}</span>
       </div>
-      <div class="sheet-body">
+      <button type="button" id="closeDrawerBtn" class="icon-btn" aria-label="Fermer">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="bilanPrintableArea">
+      <div class="print-only-header">
+        <strong>Risonatore — Bilan du jour</strong> · ${escapeHtml(museumLabel(state.settings.activeMuseum))} · ${escapeHtml(formatFrenchDate(state.shiftDateISO))}
+      </div>
+
+      <!-- VOLET 1 : OPÉRATIONNEL (0 PII, 0 ÉMOTION) -->
+      <section class="bilan-section">
+        <h3 class="section-label">Volet 1 · Opérationnel (partageable · 0 PII)</h3>
         <div class="kpi-grid-2x2">
           <div class="kpi-card" style="cursor:default">
-            <span class="kpi-label">Visités / Prévus</span>
+            <span class="kpi-label">Passés / Prévus</span>
             <span class="kpi-value">${s.visitedCount} / ${s.totalGroups}</span>
-            <span class="kpi-sub">${s.walkIns} imprévu(s) · ${s.noShowCandidateCount} non passés</span>
+            <span class="kpi-sub">${s.walkIns} imprévu(s) · ${s.absentCount} absent(s)</span>
           </div>
           <div class="kpi-card" style="cursor:default">
-            <span class="kpi-label">Durée moy. caisse</span>
-            <span class="kpi-value">${avg}</span>
-            <span class="kpi-sub">${s.billedSampleCount} facturation(s) mesurées</span>
+            <span class="kpi-label">Visiteurs réels</span>
+            <span class="kpi-value">${s.totalRealVisitors}</span>
+            <span class="kpi-sub">${s.totalNetPaying} payants · ${s.totalGroupGratuities} grat.</span>
           </div>
           <div class="kpi-card" style="cursor:default">
             <span class="kpi-label">Ponctualité</span>
@@ -1383,27 +1700,177 @@ function openDrawer(mode) {
             <span class="kpi-sub">${s.punctuality.late} en retard (moy. +${s.punctuality.avgLateMin} min)</span>
           </div>
           <div class="kpi-card" style="cursor:default">
-            <span class="kpi-label">Visiteurs réels</span>
-            <span class="kpi-value">${s.totalRealVisitors}</span>
-            <span class="kpi-sub">${s.totalNetPaying} payants · ${s.totalGroupGratuities} grat. gr.</span>
+            <span class="kpi-label">Exigeants</span>
+            <span class="kpi-value">${s.demandingCount}</span>
+            <span class="kpi-sub">interaction(s) signalée(s)</span>
           </div>
         </div>
-        <button type="button" id="exportOpsBtn" class="btn btn-primary btn-block">Exporter bilan opérationnel (JSON sans PII)</button>
+
+        ${
+          s.lateVisitedGroups.length > 0
+            ? `<div class="bilan-list-box">
+                <strong>Groupes en retard (${s.lateVisitedGroups.length})</strong>
+                <ul>${s.lateVisitedGroups.map((g) => `<li><span class="mono">${escapeHtml(g.reservationId)}</span> ${escapeHtml(g.groupName)} · <strong>+${g.deltaMin} min</strong></li>`).join('')}</ul>
+              </div>`
+            : ''
+        }
+        ${
+          s.absentGroups.length > 0
+            ? `<div class="bilan-list-box">
+                <strong>Groupes absents (${s.absentGroups.length})</strong>
+                <ul>${s.absentGroups.map((g) => `<li><span class="mono">${escapeHtml(g.reservationId)}</span> ${escapeHtml(g.groupName)}${g.scheduledTime ? ` (${escapeHtml(g.scheduledTime)})` : ''}</li>`).join('')}</ul>
+              </div>`
+            : ''
+        }
+        ${
+          s.demandingGroups.length > 0
+            ? `<div class="bilan-list-box">
+                <strong>Groupes exigeants (${s.demandingGroups.length})</strong>
+                <ul>${s.demandingGroups.map((g) => `<li><span class="mono">${escapeHtml(g.reservationId)}</span> ${escapeHtml(g.groupName)}${g.demandingNote ? ` — ${escapeHtml(g.demandingNote)}` : ''}</li>`).join('')}</ul>
+              </div>`
+            : ''
+        }
+      </section>
+
+      <!-- CHOIX VOLET 2 PRIVÉ -->
+      <div class="stepper-row no-print">
+        <div class="stepper-info">
+          <span class="stepper-title">Inclure le Volet 2 privé</span>
+          <span class="stepper-hint">Temps moyen, groupes les plus longs & émotions du quart</span>
+        </div>
+        <button type="button" id="toggleBilanPrivateBtn" class="toggle-pill ${includePrivate ? 'is-on' : ''}">
+          ${includePrivate ? 'Inclus' : 'Masqué'}
+        </button>
       </div>
-    `;
-    els.drawerSheet.querySelector('#closeDrawerBtn')?.addEventListener('click', closeDrawer);
-    els.drawerSheet.querySelector('#exportOpsBtn')?.addEventListener('click', async () => {
-      const snap = await state.store.exportOperationsSnapshot(state.shiftDateISO);
-      const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `risonatore-${state.shiftDateISO}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Export JSON opérationnel téléchargé');
+
+      ${
+        includePrivate
+          ? `
+            <section class="bilan-section">
+              <h3 class="section-label">Volet 2 · Privé du préposé (temps & émotions)</h3>
+              <div class="kpi-grid-2x2">
+                <div class="kpi-card" style="cursor:default">
+                  <span class="kpi-label">Moy. / transaction</span>
+                  <span class="kpi-value">${avg}</span>
+                  <span class="kpi-sub">${s.billedSampleCount} dossier(s) mesurés</span>
+                </div>
+                <div class="kpi-card" style="cursor:default">
+                  <span class="kpi-label">Émotions saisies</span>
+                  <span class="kpi-value">${emo.count}</span>
+                  <span class="kpi-sub">${emo.dominant ? `Dominante : ${escapeHtml(emo.dominant.label)}` : 'Aucune touche'}</span>
+                </div>
+              </div>
+              ${
+                s.longestGroups.length > 0
+                  ? `<div class="bilan-list-box">
+                      <strong>Transactions les plus longues</strong>
+                      <ul>${s.longestGroups.map((g) => `<li><span class="mono">${escapeHtml(g.reservationId)}</span> ${escapeHtml(g.groupName)} · <strong>${formatDurationMMSS(g.durationSec)}</strong>${g.isDemanding ? ' · Exigeant' : ''}</li>`).join('')}</ul>
+                    </div>`
+                  : ''
+              }
+              ${
+                emo.count > 0
+                  ? `<div class="bilan-list-box">
+                      <strong>Fluctuations émotionnelles (${emo.luminousPct} % lumineux / ${emo.tensePct} % tendu)</strong>
+                      <p style="margin:4px 0 0;font-size:13px;color:var(--color-text-secondary)">${escapeHtml(emo.summarySentences.join(' '))}</p>
+                    </div>`
+                  : ''
+              }
+            </section>
+          `
+          : ''
+      }
+
+      <div class="no-print" style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+        <button type="button" id="printBilanBtn" class="btn btn-primary btn-block">
+          ${includePrivate ? 'Imprimer / PDF (Rapport complet)' : 'Imprimer / PDF (Volet 1 seul)'}
+        </button>
+        <button type="button" id="exportOpsBtn" class="btn btn-secondary btn-block">
+          ${includePrivate ? 'Télécharger JSON complet (avec volet privé)' : 'Télécharger JSON (Volet 1 opérationnel seul)'}
+        </button>
+      </div>
+    </div>
+  `;
+
+  els.drawerSheet.querySelector('#closeDrawerBtn')?.addEventListener('click', closeDrawer);
+  els.drawerSheet.querySelector('#toggleBilanPrivateBtn')?.addEventListener('click', () => {
+    state.bilanIncludePrivate = !state.bilanIncludePrivate;
+    renderBilanDrawer();
+  });
+  els.drawerSheet.querySelector('#printBilanBtn')?.addEventListener('click', () => {
+    window.print();
+  });
+  els.drawerSheet.querySelector('#exportOpsBtn')?.addEventListener('click', async () => {
+    const snap = await state.store.exportOperationsSnapshot(state.shiftDateISO);
+    const payload = includePrivate
+      ? { ...snap, privateReflection: { avgBillingSec: s.avgBillingSec, longestGroups: s.longestGroups, emotions: state.emotionDrops } }
+      : snap;
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = includePrivate ? `risonatore-complet-${state.shiftDateISO}.json` : `risonatore-volet1-${state.shiftDateISO}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(includePrivate ? 'JSON complet téléchargé' : 'JSON opérationnel (Volet 1) téléchargé');
+  });
+}
+
+function renderHistoriqueDrawer() {
+  const treated = state.groups
+    .filter((g) => g.status === GROUP_STATUS.VISITE || g.status === GROUP_STATUS.FIN_DE_VISITE || g.status === GROUP_STATUS.ABSENT)
+    .sort((a, b) => (b.billedAtMs || 0) - (a.billedAtMs || 0));
+
+  els.drawerSheet.innerHTML = `
+    <div class="sheet-header">
+      <div class="sheet-title-wrap">
+        <h2 id="drawerTitle" class="sheet-title">Historique du jour</h2>
+        <span class="brand-sub">${treated.length} dossier(s) traité(s) · suivi des passages</span>
+      </div>
+      <button type="button" id="closeDrawerBtn" class="icon-btn" aria-label="Fermer">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      ${
+        treated.length === 0
+          ? `<div class="card empty-card"><h2>Aucun passage enregistré</h2><p>Les groupes validés à la caisse ou marqués absents apparaîtront ici.</p></div>`
+          : `<div class="group-list">
+              ${treated
+                .map((g) => {
+                  const dur = Number.isFinite(g.billingDurationSec) ? formatDurationMMSS(g.billingDurationSec) : '--:--';
+                  return `
+                    <article class="group-card" data-hist-group="${escapeHtml(g.id)}">
+                      <div class="group-card-top">
+                        <div class="group-id-line">
+                          <span class="res-id">${escapeHtml(g.reservationId || 'IMPRÉVU ==')}</span>
+                          <span class="group-time">${escapeHtml(museumLabel(g.museum))}</span>
+                        </div>
+                        <span class="badge ${g.status === GROUP_STATUS.ABSENT ? 'badge-neutral' : 'badge-ok'}">${escapeHtml(getGroupLiveBadge(g).text)}</span>
+                      </div>
+                      <h3 class="group-name">${escapeHtml(g.groupName || 'Groupe sans nom')}</h3>
+                      <div class="group-meta-row">
+                        ${g.lastCalculation ? `<span class="badge badge-neutral tabular">${g.lastCalculation.totalPresent} pers. · ${g.lastCalculation.groupGratuities} grat.</span>` : ''}
+                        ${g.arrivalPunctuality?.label ? `<span class="badge ${g.arrivalPunctuality.status === 'en_retard' ? 'badge-warn' : 'badge-neutral'}">${escapeHtml(g.arrivalPunctuality.label)}</span>` : ''}
+                        <span class="badge badge-neutral mono">Durée ${dur}</span>
+                        ${g.isDemanding ? '<span class="badge badge-alert">Exigeant</span>' : ''}
+                      </div>
+                    </article>
+                  `;
+                })
+                .join('')}
+            </div>`
+      }
+    </div>
+  `;
+
+  els.drawerSheet.querySelector('#closeDrawerBtn')?.addEventListener('click', closeDrawer);
+  els.drawerSheet.querySelectorAll('[data-hist-group]').forEach((card) => {
+    card.addEventListener('click', () => {
+      closeDrawer();
+      openGroupSheet(card.dataset.histGroup);
     });
-  }
+  });
 }
 
 function closeDrawer() {

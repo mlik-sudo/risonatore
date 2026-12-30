@@ -111,3 +111,56 @@ test('Store 04. RisonatoreStore isolates operational export (no emotions, no PII
   assert.equal(snap.groups.length, demo.length);
   assert.equal('emotions' in snap, false);
 });
+
+test('Store 05. Shift summary tracks absent groups, demanding groups, and longest billing durations', () => {
+  const groups = [
+    {
+      id: 'g1',
+      reservationId: '1000001',
+      groupName: 'École Alpha',
+      source: 'master',
+      museum: 'biodome',
+      scheduledTime: '09:30',
+      status: GROUP_STATUS.VISITE,
+      arrivalPunctuality: { status: 'en_retard', deltaMin: 22 },
+      billingDurationSec: 215,
+      isDemanding: true,
+      demandingNote: 'Écart effectif important',
+      lastCalculation: { totalPresent: 42, netPaying: 38, groupGratuities: 2 }
+    },
+    {
+      id: 'g2',
+      reservationId: '1000002',
+      groupName: 'Collège Bêta',
+      source: 'master',
+      museum: 'biodome',
+      scheduledTime: '10:00',
+      status: GROUP_STATUS.VISITE,
+      arrivalPunctuality: { status: 'a_l_heure', deltaMin: 0 },
+      billingDurationSec: 55,
+      isDemanding: false,
+      lastCalculation: { totalPresent: 25, netPaying: 24, groupGratuities: 1 }
+    },
+    {
+      id: 'g3',
+      reservationId: '1000003',
+      groupName: 'Camp Gamma',
+      source: 'master',
+      museum: 'biodome',
+      scheduledTime: '11:00',
+      status: GROUP_STATUS.ABSENT,
+      lastCalculation: null
+    }
+  ];
+
+  const summary = computeShiftSummary(groups, 'biodome', new Date(2027, 0, 14, 12, 0).getTime());
+  assert.equal(summary.absentCount, 1);
+  assert.equal(summary.absentGroups[0].groupName, 'Camp Gamma');
+  assert.equal(summary.demandingCount, 1);
+  assert.equal(summary.demandingGroups[0].demandingNote, 'Écart effectif important');
+  assert.equal(summary.lateVisitedGroups.length, 1);
+  assert.equal(summary.lateVisitedGroups[0].deltaMin, 22);
+  assert.equal(summary.longestGroups.length, 2);
+  assert.equal(summary.longestGroups[0].groupName, 'École Alpha');
+  assert.equal(summary.longestGroups[0].durationSec, 215);
+});
