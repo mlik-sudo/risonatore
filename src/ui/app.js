@@ -563,7 +563,8 @@ function openWalkinSheet() {
       nbEnfants04Payants: 0,
       nbBus: 0,
       nbClasses: 0,
-      nbAccompagnateursBP: 0
+      nbAccompagnateursBP: 0,
+      nbPremieresNations: 0
     }
   };
   openSheetWithDraft(fresh, true);
@@ -657,6 +658,7 @@ function applyInclusiveTotalIfEnabled() {
     Number(f.nbEtudiants || 0) +
     Number(f.nbEnfants04Total || 0) +
     Number(f.nbAccompagnateursBP || 0) +
+    Number(f.nbPremieresNations || 0) +
     (state.draft.groupType === GROUP_TYPES.GROUPE_SCOLAIRE && !state.draft.viaTourOperator
       ? Number(f.nbClasses || 0)
       : 0);
@@ -671,7 +673,8 @@ function renderGroupSheet() {
   const f = d.formInput;
   const punct = d.arrivalPunctuality;
   const showClasses = d.groupType === GROUP_TYPES.GROUPE_SCOLAIRE || d.viaTourOperator || d.groupType === GROUP_TYPES.TOUR_OPERATEUR;
-  const show04Payants = f.nbEnfants04Total > 0 || d.groupType === GROUP_TYPES.GROUPE_0_4_PAYANT;
+  const show04ServiceChip = f.nbEnfants04Total > 0 || d.groupType === GROUP_TYPES.GROUPE_0_4_PAYANT;
+  const has04ServiceFee = Number(f.nbEnfants04Payants || 0) > 0;
   const deltaMaster = d.expectedCount != null ? calc.totalPresent - d.expectedCount : null;
 
   const timerHtml = state.settings.showTimer
@@ -797,18 +800,34 @@ function renderGroupSheet() {
           ${renderStepperRow('nbAines', 'Aînés (65+)', 'Payants', f.nbAines, [5])}
           ${renderStepperRow('nbEtudiants', 'Étudiants (18-25)', 'Avec carte', f.nbEtudiants, [5])}
           ${renderStepperRow('nbEnfants517', 'Enfants (5-17)', state.inclusiveMode ? 'Calculé automatiquement' : 'Élèves / jeunes', f.nbEnfants517, [5, 10], state.inclusiveMode)}
-          ${renderStepperRow('nbEnfants04Total', 'Enfants (0-4) total', 'Visite libre = gratuits', f.nbEnfants04Total, [5])}
-          ${show04Payants ? renderStepperRow('nbEnfants04Payants', 'Dont 0-4 avec frais de service', 'Spectacle Plané / théâtre JB / dîner (1×)', f.nbEnfants04Payants, [5]) : ''}
+          ${renderStepperRow('nbEnfants04Total', 'Enfants moins de 5 ans (0–4)', has04ServiceFee ? 'Frais de service activés → payants' : 'Gratuits (exclus du calcul)', f.nbEnfants04Total, [5])}
+          ${
+            show04ServiceChip
+              ? `
+                <div class="stepper-row" style="padding-top:8px;padding-bottom:8px">
+                  <div class="stepper-info">
+                    <span class="stepper-title">Frais de service (0–4 ans) ?</span>
+                    <span class="stepper-hint">Salle de dîner ou salle réservée → entrent dans le calcul</span>
+                  </div>
+                  <div class="chip-row" style="margin:0;flex-shrink:0">
+                    <button type="button" class="chip ${!has04ServiceFee ? 'is-active' : ''}" data-04-fee="off">Non</button>
+                    <button type="button" class="chip ${has04ServiceFee ? 'is-active' : ''}" data-04-fee="on">Oui · payants</button>
+                  </div>
+                </div>
+              `
+              : ''
+          }
         </div>
       </div>
 
       <!-- GRATUITÉS FONCTIONNELLES & RÉFÉRENCES -->
       <div>
-        <h3 class="section-label">Gratuités fonctionnelles & suivi</h3>
+        <h3 class="section-label">Gratuités fonctionnelles & non-payants</h3>
         <div class="stepper-list">
           ${renderStepperRow('nbBus', 'Autobus', '1 chauffeur gratuit / bus (+ 1 guide si TO)', f.nbBus, [])}
           ${showClasses ? renderStepperRow('nbClasses', 'Nombre de classes', '1 enseignant / classe (exclu si TO)', f.nbClasses, []) : ''}
           ${renderStepperRow('nbAccompagnateursBP', 'Accompagnateurs handicap / CAL', 'Ratio 1:1 (retiré avant ratio 21e)', f.nbAccompagnateursBP, [])}
+          ${renderStepperRow('nbPremieresNations', 'Premières Nations (gratuits)', 'Gratuité automatique (exclus du calcul)', f.nbPremieresNations || 0, [])}
         </div>
 
         <div class="field-grid" style="margin-top:10px">
@@ -1060,12 +1079,10 @@ function bindSheetEvents() {
       if (key === '__inclusiveTotal') {
         state.inclusiveTotal = Math.max(0, Number(state.inclusiveTotal || 0) + delta);
       } else {
+        const was04FeeActive = Number(d.formInput.nbEnfants04Payants || 0) > 0;
         d.formInput[key] = Math.max(0, Number(d.formInput[key] || 0) + delta);
-        if (key === 'nbEnfants04Payants' && d.formInput.nbEnfants04Payants > d.formInput.nbEnfants04Total) {
-          d.formInput.nbEnfants04Total = d.formInput.nbEnfants04Payants;
-        }
-        if (key === 'nbEnfants04Total' && d.formInput.nbEnfants04Payants > d.formInput.nbEnfants04Total) {
-          d.formInput.nbEnfants04Payants = d.formInput.nbEnfants04Total;
+        if (key === 'nbEnfants04Total') {
+          d.formInput.nbEnfants04Payants = was04FeeActive ? d.formInput.nbEnfants04Total : 0;
         }
       }
       renderGroupSheet();
@@ -1079,14 +1096,20 @@ function bindSheetEvents() {
       if (key === '__inclusiveTotal') {
         state.inclusiveTotal = n;
       } else {
+        const was04FeeActive = Number(d.formInput.nbEnfants04Payants || 0) > 0;
         d.formInput[key] = n;
-        if (key === 'nbEnfants04Payants' && d.formInput.nbEnfants04Payants > d.formInput.nbEnfants04Total) {
-          d.formInput.nbEnfants04Total = d.formInput.nbEnfants04Payants;
-        }
-        if (key === 'nbEnfants04Total' && d.formInput.nbEnfants04Payants > d.formInput.nbEnfants04Total) {
-          d.formInput.nbEnfants04Payants = d.formInput.nbEnfants04Total;
+        if (key === 'nbEnfants04Total') {
+          d.formInput.nbEnfants04Payants = was04FeeActive ? d.formInput.nbEnfants04Total : 0;
         }
       }
+      renderGroupSheet();
+    });
+  });
+
+  s.querySelectorAll('[data-04-fee]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const enabled = btn.dataset['04Fee'] === 'on';
+      d.formInput.nbEnfants04Payants = enabled ? Number(d.formInput.nbEnfants04Total || 0) : 0;
       renderGroupSheet();
     });
   });

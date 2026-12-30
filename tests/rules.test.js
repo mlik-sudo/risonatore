@@ -920,3 +920,166 @@ test('51. Tour 2 P2 regression: Flat CDJ Ville PLU without Enfant/Adulte label i
   assert.equal(audit.museumSummaries[0].totalEligible, 22);
   assert.equal(audit.museumSummaries[0].expectedGroupGratuities, 2);
 });
+
+// ============================================================================
+// 11. Field rules precision upgrades (CDJ Ville 10, 0-4 toggle, 14+1, PN mixte, Split XTRA)
+// ============================================================================
+test('52. CDJ Ville threshold is 10 paying (9 loses TG, 10 gets CDJ_VILLE, 11 gets 1 gratuity)', () => {
+  const r9 = calculateGroupTickets({ groupType: GROUP_TYPES.CDJ_VILLE, nbEnfants517: 9 }, config);
+  assert.equal(r9.isGroupTariffEligible, false);
+  assert.equal(r9.tariffMode, TARIFF_MODES.REGULIER);
+
+  const r10 = calculateGroupTickets({ groupType: GROUP_TYPES.CDJ_VILLE, nbEnfants517: 10 }, config);
+  assert.equal(r10.isGroupTariffEligible, true);
+  assert.equal(r10.tariffMode, TARIFF_MODES.CDJ_VILLE);
+  assert.equal(r10.groupGratuities, 0);
+
+  const r11 = calculateGroupTickets({ groupType: GROUP_TYPES.CDJ_VILLE, nbEnfants517: 11 }, config);
+  assert.equal(r11.isGroupTariffEligible, true);
+  assert.equal(r11.groupGratuities, 1);
+  assert.equal(r11.netPaying, 10);
+
+  // Auditor also respects threshold 10 for CDJ Ville (10 paying + 0 gratuity = CONFORME)
+  const audit10 = auditGalaxyBilling(
+    {
+      documentType: 'Demande de facturation',
+      lines: [{ qty: 10, description: 'Biodôme CDJ Ville BU' }]
+    },
+    config
+  );
+  assert.equal(audit10.errorCount, 0);
+});
+
+test('53. 1-tap hasServiceFee04 toggle: 21 under-5 + 3 adults (OFF -> Regulier, ON -> TG + 1 adult gratuity)', () => {
+  const off = calculateGroupTickets(
+    { groupType: GROUP_TYPES.AUTRES, nbEnfants04Total: 21, nbAdultes: 3, hasServiceFee04: false },
+    config
+  );
+  assert.equal(off.isGroupTariffEligible, false);
+  assert.equal(off.tariffMode, TARIFF_MODES.REGULIER);
+  assert.equal(off.eligiblePaying, 3);
+  assert.equal(off.groupGratuities, 0);
+
+  const on = calculateGroupTickets(
+    { groupType: GROUP_TYPES.AUTRES, nbEnfants04Total: 21, nbAdultes: 3, hasServiceFee04: true },
+    config
+  );
+  assert.equal(on.isGroupTariffEligible, true);
+  assert.equal(on.tariffMode, TARIFF_MODES.TG);
+  assert.equal(on.eligiblePaying, 24);
+  assert.equal(on.groupGratuities, 1);
+  assert.equal(on.gratuityDistribution.adultes, 1);
+  assert.equal(on.netPayingByCategory.adultes, 2);
+  assert.equal(on.netPayingByCategory.enfants04Payants, 21);
+});
+
+test('54. 14 students + 1 teacher rescue rule: teacher becomes 1 paying Adult TG -> 15 paying, TG kept without free teacher', () => {
+  const rescue = calculateGroupTickets(
+    { groupType: GROUP_TYPES.GROUPE_SCOLAIRE, nbEnfants517: 14, nbClasses: 1 },
+    config
+  );
+  assert.equal(rescue.isGroupTariffEligible, true);
+  assert.equal(rescue.tariffMode, TARIFF_MODES.TG);
+  assert.equal(rescue.eligiblePaying, 15);
+  assert.equal(rescue.netPayingByCategory.enfants517, 14);
+  assert.equal(rescue.netPayingByCategory.adultes, 1);
+  assert.equal(rescue.functional.enseignants, 0);
+  assert.equal(rescue.functional.teachersConvertedToPaying, 1);
+  assert.ok(rescue.alerts.some((a) => a.code === 'TEACHER_CONVERTED_TO_KEEP_TG'));
+
+  // If even with teacher it stays < 15 (12 + 1 = 13), loses TG and teacher also pays regular
+  const tooSmall = calculateGroupTickets(
+    { groupType: GROUP_TYPES.GROUPE_SCOLAIRE, nbEnfants517: 12, nbClasses: 1 },
+    config
+  );
+  assert.equal(tooSmall.isGroupTariffEligible, false);
+  assert.equal(tooSmall.tariffMode, TARIFF_MODES.REGULIER);
+  assert.equal(tooSmall.eligiblePaying, 13);
+  assert.equal(tooSmall.functional.enseignants, 0);
+});
+
+test('55. Mixed group with First Nations members excludes them from paying count (calculator & auditor)', () => {
+  const calc = calculateGroupTickets(
+    { groupType: GROUP_TYPES.AUTRES, nbAdultes: 20, nbPremieresNations: 2 },
+    config
+  );
+  assert.equal(calc.eligiblePaying, 20);
+  assert.equal(calc.groupGratuities, 0);
+  assert.equal(calc.functional.premieresNations, 2);
+  assert.equal(calc.totalPresent, 22);
+  assert.ok(calc.galaxyCard.gratuityLines.some((l) => l.type === 'PREMIERES_NATIONS' && l.qty === 2));
+
+  const audit = auditGalaxyBilling(
+    {
+      documentType: 'Demande de facturation',
+      lines: [
+        { qty: 20, description: 'Biodôme Adulte TG.BU' },
+        { qty: 2, description: 'Biodôme Gratuité Premières Nations' }
+      ]
+    },
+    config
+  );
+  assert.equal(audit.errorCount, 0);
+  assert.equal(audit.museumSummaries[0].totalEligible, 20);
+  assert.equal(audit.museumSummaries[0].functionalCount, 2);
+});
+
+test('56. Split XTRA wave (21 Biodôme -> 10 Planétarium XTRA + 11 Jardin XTRA): CONFORME when 1 XTRA gratuity is given', () => {
+  const audit = auditGalaxyBilling(
+    {
+      documentType: 'Demande de facturation',
+      lines: [
+        { qty: 20, description: 'Biodôme Enfant TG.BU' },
+        { qty: 1, description: 'Biodôme Gratuité Groupe TG.BU' },
+        { qty: 2, description: 'Biodôme Enseignant gratuit' },
+        { qty: 9, description: 'XTRA Planétarium Enfant TG.BU' },
+        { qty: 1, description: 'XTRA Planétarium Gratuité Groupe TG.BU' },
+        { qty: 1, description: 'Planétarium Enseignant gratuit' },
+        { qty: 11, description: 'XTRA Jardin botanique Enfant TG.BU' },
+        { qty: 1, description: 'Jardin botanique Enseignant gratuit' }
+      ]
+    },
+    config
+  );
+  assert.equal(audit.status, 'CONFORME');
+  assert.equal(audit.errorCount, 0);
+});
+
+test('57. Split XTRA wave (21 Biodôme -> 10 Planétarium XTRA + 11 Jardin XTRA): catches MISSING_GRATUITY when XTRA gratuity is forgotten', () => {
+  const audit = auditGalaxyBilling(
+    {
+      documentType: 'Demande de facturation',
+      lines: [
+        { qty: 20, description: 'Biodôme Enfant TG.BU' },
+        { qty: 1, description: 'Biodôme Gratuité Groupe TG.BU' },
+        { qty: 10, description: 'XTRA Planétarium Enfant TG.BU' },
+        { qty: 11, description: 'XTRA Jardin botanique Enfant TG.BU' }
+      ]
+    },
+    config
+  );
+  assert.equal(audit.status, 'ANOMALIE');
+  assert.equal(audit.findings.some((f) => f.code === 'BELOW_GROUP_THRESHOLD'), false);
+  const miss = audit.findings.find((f) => f.code === 'MISSING_GRATUITY');
+  assert.ok(miss);
+  assert.equal(miss.expected, 1);
+  assert.equal(miss.actual, 0);
+});
+
+test('58. Auditor catches forgotten group gratuity when 0-4 Frais de service pushes group over 21', () => {
+  const audit = auditGalaxyBilling(
+    {
+      documentType: 'Demande de facturation',
+      lines: [
+        { qty: 21, description: 'Frais de service 0-4 ans' },
+        { qty: 3, description: 'Biodôme Adulte TG' }
+      ]
+    },
+    config
+  );
+  assert.equal(audit.status, 'ANOMALIE');
+  const miss = audit.findings.find((f) => f.code === 'MISSING_GRATUITY');
+  assert.ok(miss);
+  assert.equal(miss.expected, 1);
+  assert.equal(miss.actual, 0);
+});

@@ -102,7 +102,8 @@ export function parseGalaxyLineDescription(description, config = null, explicitD
   const isTeacher = /\benseignant/.test(n);
   const isCompanionBP =
     /\baccompagnateur/.test(n) && /\b(handicap|bp|cal|grat|gratuite)\b/.test(n);
-  const isFunctionalGratuity = isDriver || isGuide || isTeacher || isCompanionBP;
+  const isFirstNationsFree = /\b(premieres?\s+nations?|autochtone|inuit|metis)\b/.test(n);
+  const isFunctionalGratuity = isDriver || isGuide || isTeacher || isCompanionBP || isFirstNationsFree;
 
   // Detect 0-4 years with normalized dashes ("0-4", "0–4", "0 - 4", "0 a 4")
   const has04Range = /\b0\s*-\s*4\b|\b0\s+a\s+4\b/.test(n);
@@ -152,7 +153,9 @@ export function parseGalaxyLineDescription(description, config = null, explicitD
           ? 'ENSEIGNANT'
           : isCompanionBP
             ? 'ACCOMPAGNATEUR_BP'
-            : null,
+            : isFirstNationsFree
+              ? 'PREMIERES_NATIONS'
+              : null,
     isServiceFee04,
     isFree04,
     isNonTicketItem,
@@ -261,7 +264,9 @@ export function auditGalaxyBilling(billing, config, masterReservation = null) {
   const isSpecialNeeds = billing?.groupType === GROUP_TYPES.BESOINS_PARTICULIERS;
   const minThreshold = isSpecialNeeds
     ? config.thresholds.specialNeedsMinPaying
-    : config.thresholds.standardGroupMinPaying;
+    : anyCDJVille
+      ? (config.thresholds.cdjVilleMinPaying ?? 10)
+      : config.thresholds.standardGroupMinPaying;
 
   const validCdjOverride =
     billing?.cdjVilleDivisorOverride &&
@@ -273,6 +278,7 @@ export function auditGalaxyBilling(billing, config, masterReservation = null) {
 
   const museumSummaries = [];
   const museumSummaryByName = new Map();
+  const bucketRecords = [];
 
   for (const { museum, visitSlot, lines } of byVisitKey.values()) {
     const label = visitSlot ? `${museum} (${visitSlot})` : museum;
@@ -317,6 +323,7 @@ export function auditGalaxyBilling(billing, config, masterReservation = null) {
       hasTP: lines.some((l) => l.isTP)
     };
     museumSummaries.push(summary);
+    bucketRecords.push({ museum, visitSlot, label, lines, summary, usesGroupRate });
 
     // Track per-museum aggregate for Master cross-check (aggregate XTRA strictly across buckets with paying lines)
     if (museum !== 'inconnu') {
@@ -339,36 +346,89 @@ export function auditGalaxyBilling(billing, config, masterReservation = null) {
         }
       }
     }
+  }
+
+  // Detect split multi-site XTRA wave on the same reservation:
+  // e.g. 21 students at Biodôme (non-XTRA), then split into 10 Planetarium (XTRA) + 11 Garden (XTRA).
+  // Both sub-groups remain ONE group of 21 -> keep XTRA & 1 group gratuity across the split wave!
+  const hasPrimaryGroupBucket = bucketRecords.some(
+    (b) => b.museum !== 'inconnu' && !b.summary.hasXtra && b.summary.totalEligible >= minThreshold
+  );
+  const splitXtraBuckets = hasPrimaryGroupBucket
+    ? bucketRecords.filter(
+        (b) =>
+          b.museum !== 'inconnu' &&
+          b.summary.hasXtra &&
+          b.summary.totalEligible > 0 &&
+          b.summary.totalEligible < minThreshold
+      )
+    : [];
+  const splitXtraTotalEligible = splitXtraBuckets.reduce((acc, b) => acc + b.summary.totalEligible, 0);
+  const hasValidSplitXtraWave = splitXtraBuckets.length >= 2 && splitXtraTotalEligible >= minThreshold;
+  const splitXtraSet = new Set(hasValidSplitXtraWave ? splitXtraBuckets : []);
+
+  if (hasValidSplitXtraWave) {
+    let splitExpected = Math.floor(splitXtraTotalEligible / divisor);
+    if (
+      Number.isInteger(config.ratios.maxGroupGratuities) &&
+      config.ratios.maxGroupGratuities >= 0
+    ) {
+      splitExpected = Math.min(splitExpected, config.ratios.maxGroupGratuities);
+    }
+    const splitActual = splitXtraBuckets.reduce((acc, b) => acc + b.summary.actualGroupGratuities, 0);
+    const splitLabels = splitXtraBuckets.map((b) => b.label).join(' + ');
+    if (splitActual !== splitExpected) {
+      const diff = splitExpected - splitActual;
+      findings.push({
+        severity: 'error',
+        code: diff > 0 ? 'MISSING_GRATUITY' : 'EXCESS_GRATUITY',
+        museums: splitXtraBuckets.map((b) => b.museum),
+        expected: splitExpected,
+        actual: splitActual,
+        message:
+          diff > 0
+            ? `Vague XTRA divisée (${splitLabels} = ${splitXtraTotalEligible} pers. au total) : ${diff} gratuité(s) groupe manquante(s) — le groupe reste unique sur la réservation (ratio 1/${divisor}, attendu ${splitExpected}, facturé ${splitActual}).`
+            : `Vague XTRA divisée (${splitLabels} = ${splitXtraTotalEligible} pers. au total) : ${Math.abs(diff)} gratuité(s) groupe en trop (ratio 1/${divisor}, attendu ${splitExpected}, facturé ${splitActual}).`
+      });
+    }
+  }
+
+  for (const bucket of bucketRecords) {
+    const { museum, visitSlot, label, lines, summary, usesGroupRate } = bucket;
+    const { totalEligible, actualGroupGratuities, expectedGroupGratuities } = summary;
 
     // Skip threshold/gratuity checks for museum-less auxiliary bucket when no ticket lines exist
     if (museum === 'inconnu' && totalEligible === 0) continue;
 
-    // 1. Threshold check (catches BOTH group PLU AND illegal group gratuity under threshold!)
-    if (totalEligible > 0 && totalEligible < minThreshold && (usesGroupRate || actualGroupGratuities > 0)) {
-      findings.push({
-        severity: 'error',
-        code: 'BELOW_GROUP_THRESHOLD',
-        museum,
-        visitSlot,
-        message: `${label} : ${totalEligible} personne(s) éligible(s) sous le seuil de ${minThreshold}, mais tarif ou gratuité groupe appliqué.`
-      });
-    }
+    // For buckets belonging to a validated split XTRA wave, threshold & gratuity are evaluated on the combined wave above
+    if (!splitXtraSet.has(bucket)) {
+      // 1. Threshold check (catches BOTH group PLU AND illegal group gratuity under threshold!)
+      if (totalEligible > 0 && totalEligible < minThreshold && (usesGroupRate || actualGroupGratuities > 0)) {
+        findings.push({
+          severity: 'error',
+          code: 'BELOW_GROUP_THRESHOLD',
+          museum,
+          visitSlot,
+          message: `${label} : ${totalEligible} personne(s) éligible(s) sous le seuil de ${minThreshold}, mais tarif ou gratuité groupe appliqué.`
+        });
+      }
 
-    // 2. Group gratuity exact match check (also catches illegal gratuity when totalEligible < minThreshold!)
-    if (actualGroupGratuities !== expectedGroupGratuities && (totalEligible >= minThreshold || actualGroupGratuities > 0)) {
-      const diff = expectedGroupGratuities - actualGroupGratuities;
-      findings.push({
-        severity: 'error',
-        code: diff > 0 ? 'MISSING_GRATUITY' : 'EXCESS_GRATUITY',
-        museum,
-        visitSlot,
-        expected: expectedGroupGratuities,
-        actual: actualGroupGratuities,
-        message:
-          diff > 0
-            ? `${label} : ${diff} gratuité(s) groupe manquante(s) — pour ${totalEligible} pers. (ratio 1/${divisor}), attendu ${expectedGroupGratuities}, facturé ${actualGroupGratuities}.`
-            : `${label} : ${Math.abs(diff)} gratuité(s) groupe en trop — pour ${totalEligible} pers. (ratio 1/${divisor}), attendu ${expectedGroupGratuities}, facturé ${actualGroupGratuities}.`
-      });
+      // 2. Group gratuity exact match check (also catches illegal gratuity when totalEligible < minThreshold!)
+      if (actualGroupGratuities !== expectedGroupGratuities && (totalEligible >= minThreshold || actualGroupGratuities > 0)) {
+        const diff = expectedGroupGratuities - actualGroupGratuities;
+        findings.push({
+          severity: 'error',
+          code: diff > 0 ? 'MISSING_GRATUITY' : 'EXCESS_GRATUITY',
+          museum,
+          visitSlot,
+          expected: expectedGroupGratuities,
+          actual: actualGroupGratuities,
+          message:
+            diff > 0
+              ? `${label} : ${diff} gratuité(s) groupe manquante(s) — pour ${totalEligible} pers. (ratio 1/${divisor}), attendu ${expectedGroupGratuities}, facturé ${actualGroupGratuities}.`
+              : `${label} : ${Math.abs(diff)} gratuité(s) groupe en trop — pour ${totalEligible} pers. (ratio 1/${divisor}), attendu ${expectedGroupGratuities}, facturé ${actualGroupGratuities}.`
+        });
+      }
     }
 
     // 3. BU recommendation check (exclude driver/guide/teacher where BU is not recommended)

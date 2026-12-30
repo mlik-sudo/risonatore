@@ -6,6 +6,7 @@
   "thresholds": {
     "standardGroupMinPaying": 15,
     "specialNeedsMinPaying": 10,
+    "cdjVilleMinPaying": 10,
     "singlePaymentRequired": true
   },
   "ratios": {
@@ -42,10 +43,8 @@
     "chargedOncePerReservation": true,
     "countsAsPayingForThresholdAndRatio": true,
     "applicableCases": [
-      "spectacle_planetarium",
-      "theatre_automne_jardin",
       "salle_diner",
-      "vestiaire"
+      "salle_activite"
     ],
     "summerNoLunchRoomsFromMMDD": "06-24"
   },

@@ -174,12 +174,17 @@ export function calculateGroupTickets(input, config) {
     enfants04Payants: 0
   };
 
-  // Preserve explicit `nbEnfants04Payants: 0`; only infer from total when omitted on Groupe_0_4_payant
+  // Preserve explicit `nbEnfants04Payants`; otherwise support 1-tap `hasServiceFee04` toggle
   const nbEnfants04TotalInput = toNonNegInt(input?.nbEnfants04Total ?? input?.nbEnfants04);
   const hasExplicit04Payants =
     input?.nbEnfants04Payants !== undefined && input?.nbEnfants04Payants !== null;
-  let nbEnfants04Payants = hasExplicit04Payants ? toNonNegInt(input.nbEnfants04Payants) : 0;
-  if (!hasExplicit04Payants && groupType === GROUP_TYPES.GROUPE_0_4_PAYANT && nbEnfants04TotalInput > 0) {
+  const hasExplicitServiceFeeToggle = typeof input?.hasServiceFee04 === 'boolean';
+  let nbEnfants04Payants = 0;
+  if (hasExplicit04Payants) {
+    nbEnfants04Payants = toNonNegInt(input.nbEnfants04Payants);
+  } else if (hasExplicitServiceFeeToggle) {
+    nbEnfants04Payants = input.hasServiceFee04 ? nbEnfants04TotalInput : 0;
+  } else if (groupType === GROUP_TYPES.GROUPE_0_4_PAYANT && nbEnfants04TotalInput > 0) {
     nbEnfants04Payants = nbEnfants04TotalInput;
   }
   const nbEnfants04Total = Math.max(nbEnfants04TotalInput, nbEnfants04Payants);
@@ -189,6 +194,7 @@ export function calculateGroupTickets(input, config) {
   const nbBus = toNonNegInt(input?.nbBus);
   const nbClasses = toNonNegInt(input?.nbClasses);
   const nbAccompagnateursBP = toNonNegInt(input?.nbAccompagnateursBP);
+  const nbPremieresNations = toNonNegInt(input?.nbPremieresNations);
   const nbPersonnesHandicapees =
     input?.nbPersonnesHandicapees !== undefined && input?.nbPersonnesHandicapees !== null
       ? toNonNegInt(input.nbPersonnesHandicapees)
@@ -233,9 +239,10 @@ export function calculateGroupTickets(input, config) {
   }
 
   const accompagnateursBP = nbAccompagnateursBP;
-  const totalFunctionalGratuities = chauffeurs + guides + enseignants + accompagnateursBP;
+  const premieresNations = nbPremieresNations;
+  let totalFunctionalGratuities = chauffeurs + guides + enseignants + accompagnateursBP + premieresNations;
 
-  const eligiblePaying =
+  let eligiblePaying =
     counts.adultes +
     counts.aines +
     counts.etudiants +
@@ -329,6 +336,7 @@ export function calculateGroupTickets(input, config) {
           guides,
           enseignants,
           accompagnateursBP,
+          premieresNations,
           total: totalFunctionalGratuities
         },
         totalPresent,
@@ -354,15 +362,51 @@ export function calculateGroupTickets(input, config) {
   }
 
   // --------------------------------------------------------------------------
-  // 3. Threshold & Single Payment check
+  // 3. Threshold & Single Payment check (+ 14+1 teacher-to-adult TG rescue)
   // --------------------------------------------------------------------------
   const minThreshold =
     groupType === GROUP_TYPES.BESOINS_PARTICULIERS
       ? config.thresholds.specialNeedsMinPaying
-      : config.thresholds.standardGroupMinPaying;
+      : groupType === GROUP_TYPES.CDJ_VILLE
+        ? (config.thresholds.cdjVilleMinPaying ?? 10)
+        : config.thresholds.standardGroupMinPaying;
   const singlePaymentRequired = config.thresholds.singlePaymentRequired !== false;
+  const reservationTotalPaying = toNonNegInt(input?.reservationTotalPaying);
+  let teachersConvertedToPaying = 0;
 
-  let isGroupTariffEligible = eligiblePaying >= minThreshold && (!singlePaymentRequired || singlePayment);
+  // Field rule: if a direct school group drops just below 15 (e.g. 14 students + 1 teacher),
+  // losing TG also removes the free-teacher privilege, so the teacher becomes a paying adult:
+  // 14 + 1 = 15 paying -> Group Tariff is recovered without the free teacher!
+  if (
+    (!singlePaymentRequired || singlePayment) &&
+    groupType === GROUP_TYPES.GROUPE_SCOLAIRE &&
+    !viaTourOperator &&
+    eligiblePaying > 0 &&
+    eligiblePaying < minThreshold &&
+    enseignants > 0 &&
+    eligiblePaying + enseignants >= minThreshold
+  ) {
+    teachersConvertedToPaying = minThreshold - eligiblePaying;
+    enseignants -= teachersConvertedToPaying;
+    counts.adultes += teachersConvertedToPaying;
+    eligiblePaying += teachersConvertedToPaying;
+    totalFunctionalGratuities -= teachersConvertedToPaying;
+    alerts.push({
+      severity: 'info',
+      code: 'TEACHER_CONVERTED_TO_KEEP_TG',
+      message: `Seuil de ${minThreshold} atteint en comptant ${teachersConvertedToPaying} enseignant(s) comme Adulte payant TG (sans gratuité enseignant) → Tarif Groupe maintenu.`
+    });
+  }
+
+  // Split multi-site XTRA sub-group (e.g. 10 Planetarium + 11 Garden from same 21-person reservation)
+  const effectiveThresholdCount =
+    (visitOrderIndex >= (config.galaxyAlerts?.enableMultiSiteXtraFromSiteIndex || 2) || Boolean(input?.forceXtra)) &&
+    reservationTotalPaying >= minThreshold
+      ? Math.max(eligiblePaying, reservationTotalPaying)
+      : eligiblePaying;
+
+  let isGroupTariffEligible =
+    effectiveThresholdCount >= minThreshold && (!singlePaymentRequired || singlePayment);
   let tariffMode = TARIFF_MODES.TG;
 
   if (singlePaymentRequired && !singlePayment) {
@@ -374,12 +418,20 @@ export function calculateGroupTickets(input, config) {
       message:
         'Paiement individuel demandé : perte du Tarif Groupe (un seul paiement est obligatoire pour le TG).'
     });
-  } else if (eligiblePaying > 0 && eligiblePaying < minThreshold) {
+  } else if (eligiblePaying > 0 && effectiveThresholdCount < minThreshold) {
     tariffMode = TARIFF_MODES.REGULIER;
+    // Without TG status, direct school teachers also lose their free-teacher privilege
+    if (groupType === GROUP_TYPES.GROUPE_SCOLAIRE && !viaTourOperator && enseignants > 0) {
+      teachersConvertedToPaying = enseignants;
+      counts.adultes += enseignants;
+      eligiblePaying += enseignants;
+      totalFunctionalGratuities -= enseignants;
+      enseignants = 0;
+    }
     alerts.push({
       severity: 'alert',
       code: 'LOSS_OF_TG',
-      message: `Effectif payant (${eligiblePaying}) sous le seuil de ${minThreshold} personnes : basculer en tarif régulier (0 gratuité groupe).`
+      message: `Effectif payant (${eligiblePaying}) sous le seuil de ${minThreshold} personnes : basculer en tarif régulier (0 gratuité groupe${teachersConvertedToPaying > 0 ? ', enseignant payant au régulier' : ''}).`
     });
   } else if (eligiblePaying === 0) {
     tariffMode = TARIFF_MODES.REGULIER;
@@ -511,9 +563,15 @@ export function calculateGroupTickets(input, config) {
         severity: 'warn',
         code: 'SUMMER_NO_LUNCH_ROOM',
         message:
-          'Période estivale (dès le 24 juin) : aucun espace de dîner réservable offert. Vérifier si les frais 0-4 ans sont bien liés à un spectacle.'
+          'Période estivale (dès le 24 juin) : aucun espace de dîner réservable offert. Vérifier si les frais de service 0-4 ans sont bien requis.'
       });
     }
+  } else if (nbEnfants04Gratuits > 0 && hasLunchRoomReservation) {
+    alerts.push({
+      severity: 'warn',
+      code: 'CHECK_0_4_SERVICE_FEE',
+      message: `Salle réservée détectée + ${nbEnfants04Gratuits} enfant(s) moins de 5 ans (0-4) : vérifier s’il y a un Frais de service (0-4 ans) qui les rend payants.`
+    });
   }
 
   pushYearRolloverIfNeeded();
@@ -546,6 +604,8 @@ export function calculateGroupTickets(input, config) {
       guides,
       enseignants,
       accompagnateursBP,
+      premieresNations,
+      teachersConvertedToPaying,
       total: totalFunctionalGratuities
     },
     totalPresent,
@@ -625,6 +685,14 @@ function buildResult({
       label: 'Accompagnateur besoins particuliers (1:1)',
       qty: functional.accompagnateursBP,
       recommendBU: functional.accompagnateursBP >= buMinQty
+    });
+  }
+  if (functional.premieresNations > 0) {
+    gratuityLines.push({
+      type: 'PREMIERES_NATIONS',
+      label: 'Premières Nations (gratuité automatique)',
+      qty: functional.premieresNations,
+      recommendBU: functional.premieresNations >= buMinQty
     });
   }
   if (nbEnfants04Gratuits > 0) {
