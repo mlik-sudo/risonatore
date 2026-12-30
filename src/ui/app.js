@@ -173,7 +173,7 @@ async function init() {
       window.location.reload();
     });
     navigator.serviceWorker
-      .register('./sw.js?v=2.4')
+      .register('./sw.js?v=2.5')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -213,9 +213,13 @@ function bindGlobalEvents() {
     });
   });
 
+  const tabBarEl = document.querySelector('.tab-bar');
+  const tabOrder = ['comptoir', 'bassin', 'miroir'];
   els.tabBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       state.activeTab = btn.dataset.tab;
+      const activeIdx = Math.max(0, tabOrder.indexOf(state.activeTab));
+      if (tabBarEl) tabBarEl.dataset.activeIdx = String(activeIdx);
       els.tabBtns.forEach((b) => {
         const active = b.dataset.tab === state.activeTab;
         b.classList.toggle('is-active', active);
@@ -418,7 +422,8 @@ function renderComptoir() {
   const isMasterTab = state.comptoirSubTab === 'master';
 
   const subTabsHtml = `
-    <div class="subtab-bar" role="tablist" aria-label="Espace Comptoir">
+    <div class="subtab-bar ${!isMasterTab ? 'is-second' : ''}" role="tablist" aria-label="Espace Comptoir">
+      <span class="subtab-lens" aria-hidden="true"></span>
       <button type="button" role="tab" class="subtab-btn ${isMasterTab ? 'is-active' : ''}" data-comptoir-subtab="master" aria-selected="${isMasterTab}">
         Master du jour
       </button>

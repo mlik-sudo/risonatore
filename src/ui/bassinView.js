@@ -6,12 +6,14 @@
 import { computePondState, computeShiftLoadCurves, mapPondStateTo3D, ESPECES } from '../viz/fluxEngine.js';
 import { creerBassin } from '../bassin3d/bassin.mjs';
 import { WakeLockGuard, UnderwaterSoundscape } from '../viz/pondCanvas.js';
+import { WaterCausticLayer } from '../viz/causticDrawer.js';
 import { museumLabel, escapeHtml } from './icons.js';
 
 const wakeLock = new WakeLockGuard();
 const soundscape = new UnderwaterSoundscape();
 
 let activeBassin = null;
+let causticLayer = null;
 let bassinInitPromise = null;
 let isFullscreen = false;
 let selectedFishId = null;
@@ -195,6 +197,7 @@ export function exitBassinFullscreen() {
 
 export function stopBassinAnimation() {
   activeBassin?.marche(false);
+  causticLayer?.stop();
   if (isFullscreen) {
     setFullscreen(false);
   }
@@ -333,7 +336,15 @@ function ensure3DStageMounted(container) {
         <span class="aquarium-pill" id="aquariumMuseumPill">Biodôme</span>
         <div class="aquarium-top-btns">
           <button type="button" id="toggleSoundPondBtn" class="aquarium-icon-btn" aria-pressed="false">Son</button>
-          <button type="button" id="toggleNightPondBtn" class="aquarium-icon-btn" aria-pressed="false">Nuit</button>
+          <button type="button" id="toggleNightPondBtn" class="celestial-toggle" aria-pressed="false" aria-label="Basculer Jour et Nuit">
+            <span class="celestial-track" aria-hidden="true">
+              <span class="celestial-stars"><i></i><i></i><i></i></span>
+              <span class="celestial-rays"></span>
+              <span class="celestial-orb">
+                <span class="celestial-crater"></span>
+              </span>
+            </span>
+          </button>
           <button type="button" id="openPondStandbyBtn" class="aquarium-icon-btn is-primary" aria-label="Plein écran méditatif">Plein écran ⤢</button>
         </div>
       </div>
@@ -344,7 +355,10 @@ function ensure3DStageMounted(container) {
       </div>
     </div>
 
-    <div id="aquariumDataHost"></div>
+    <div class="liquid-drawer-shell">
+      <canvas id="aquariumCausticBg" class="drawer-caustic-canvas" width="380" height="300" aria-hidden="true"></canvas>
+      <div id="aquariumDataHost"></div>
+    </div>
 
     <div class="bassin-disclosures">
       <details class="card liquid-card">
@@ -368,7 +382,12 @@ function ensure3DStageMounted(container) {
               <span class="stepper-title">Activer la simulation sur le Master</span>
               <span class="stepper-hint">Projette les groupes prévus sans modifier tes données réelles</span>
             </div>
-            <button type="button" id="toggleSimEnabledBtn" class="toggle-pill">Inactif</button>
+            <button type="button" id="toggleSimEnabledBtn" class="glass-orb-toggle" aria-pressed="false" aria-label="Activer la simulation sur le Master">
+              <span class="glass-orb-track" aria-hidden="true">
+                <span class="glass-orb-ripple"></span>
+                <span class="glass-orb-knob"></span>
+              </span>
+            </button>
           </div>
 
           <label class="slider-field">
@@ -391,6 +410,10 @@ function ensure3DStageMounted(container) {
   `;
 
   stage = container.querySelector('#aquarium3dStage');
+  const causticCanvas = container.querySelector('#aquariumCausticBg');
+  if (causticCanvas) {
+    causticLayer = new WaterCausticLayer(causticCanvas);
+  }
 
   stage.addEventListener('pointerup', () => {
     if (!isFullscreen) return;
@@ -475,9 +498,13 @@ export function renderBassinView(container, state, handlers) {
   latestContext = { container, state, handlers };
   ensure3DStageMounted(container);
 
-  // Lazy-boot the 3D WebGL engine ONLY when the Bassin tab is actually visible (non-zero size!)
+  // Lazy-boot the 3D WebGL engine & live underwater caustics ONLY when Bassin is visible
   if (state.activeTab === 'bassin') {
     boot3DEngineIfNeeded(container);
+    causticLayer?.setNight(Boolean(state.settings.pondNightMode));
+    causticLayer?.start();
+  } else {
+    causticLayer?.stop();
   }
 
   const now = new Date();
@@ -504,10 +531,11 @@ export function renderBassinView(container, state, handlers) {
 
   const nightOn = Boolean(state.settings.pondNightMode);
   container.classList.toggle('is-night-water', nightOn);
+  causticLayer?.setNight(nightOn);
   const nightBtn = container.querySelector('#toggleNightPondBtn');
   if (nightBtn) {
     nightBtn.setAttribute('aria-pressed', String(nightOn));
-    nightBtn.classList.toggle('is-toggled', nightOn);
+    nightBtn.classList.toggle('is-night', nightOn);
   }
 
   const pill = container.querySelector('#aquariumMuseumPill');
@@ -519,7 +547,7 @@ export function renderBassinView(container, state, handlers) {
   const simBtn = container.querySelector('#toggleSimEnabledBtn');
   if (simBtn) {
     simBtn.classList.toggle('is-on', Boolean(sim.enabled));
-    simBtn.textContent = sim.enabled ? 'Actif' : 'Inactif';
+    simBtn.setAttribute('aria-pressed', String(Boolean(sim.enabled)));
   }
   const simSum = container.querySelector('#simDrawerSummary');
   if (simSum) {

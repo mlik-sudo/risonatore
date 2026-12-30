@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.4-maker-checker';
+const CACHE_NAME = 'risonatore-v2.5-liquid-glass-caustics';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const CORE_ASSETS = [
   './src/store/demoShift.js',
   './src/viz/fluxEngine.js',
   './src/viz/pondCanvas.js',
+  './src/viz/causticDrawer.js',
   './src/viz/mirrorCanvas.js',
   './src/bassin3d/bassin.mjs',
   './src/bassin3d/eau.mjs',

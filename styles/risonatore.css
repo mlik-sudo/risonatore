@@ -3400,3 +3400,461 @@ body.bassin-fullscreen-active .tab-bar {
     background: #183E4B !important;
   }
 }
+
+
+/* ============================================================================
+   V2.5 — VRAI LIQUID GLASS (iOS 26), CAUSTIQUES VIVANTES & TOGGLES SCULPTURAUX
+   ============================================================================ */
+
+/* 1. Dock flottant Apple Liquid Glass (capsule suspendue + lentille glissante) */
+.main-content {
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 40px);
+}
+
+.tab-bar {
+  left: 16px !important;
+  right: 16px !important;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  max-width: 410px;
+  margin: 0 auto;
+  height: 62px !important;
+  padding: 5px !important;
+  border-radius: 999px !important;
+  background: rgba(246, 252, 253, 0.58) !important;
+  border: 1px solid rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(18px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(185%) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1px rgba(13, 69, 80, 0.10),
+    0 12px 30px rgba(8, 42, 52, 0.16),
+    0 2px 6px rgba(8, 42, 52, 0.08) !important;
+  overflow: hidden;
+}
+
+.tab-bar-lens {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / 3);
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(226, 244, 248, 0.66) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 1),
+    0 3px 10px rgba(10, 58, 70, 0.10);
+  pointer-events: none;
+  z-index: 0;
+  transform: translateX(0%);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tab-bar[data-active-idx="1"] .tab-bar-lens {
+  transform: translateX(100%);
+}
+
+.tab-bar[data-active-idx="2"] .tab-bar-lens {
+  transform: translateX(200%);
+}
+
+.tab-bar .tab-btn {
+  position: relative;
+  z-index: 1;
+  border-radius: 999px;
+  color: #31535D;
+}
+
+.tab-bar .tab-btn.is-active {
+  color: #093741 !important;
+}
+
+/* Variante Dark Liquid Glass du dock en mode Nuit sur Bassin */
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar {
+  background: rgba(12, 42, 54, 0.66) !important;
+  border-color: rgba(176, 232, 245, 0.28) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(210, 244, 252, 0.26),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.32),
+    0 12px 30px rgba(3, 16, 22, 0.42) !important;
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar-lens {
+  background: linear-gradient(
+    180deg,
+    rgba(130, 224, 240, 0.24) 0%,
+    rgba(60, 152, 174, 0.18) 100%
+  );
+  border-color: rgba(176, 236, 248, 0.38);
+  box-shadow: inset 0 1px 1px rgba(220, 248, 255, 0.32);
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-btn {
+  color: rgba(206, 234, 242, 0.72);
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-btn.is-active {
+  color: #A2EEFA !important;
+}
+
+/* 2. Sous-onglets Comptoir en capsule Liquid Glass sculptée (Master du jour ↔ Vérifier & Audit) */
+.subtab-bar {
+  position: relative;
+  background: linear-gradient(180deg, #D1E4E8 0%, #DFEEF1 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow:
+    inset 0 2px 5px rgba(10, 50, 60, 0.10),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.85) !important;
+  overflow: hidden;
+}
+
+.subtab-lens {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, #FFFFFF 0%, #F1F9FB 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 1),
+    0 2px 8px rgba(10, 54, 66, 0.11);
+  pointer-events: none;
+  z-index: 0;
+  transform: translateX(0%);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.subtab-bar.is-second .subtab-lens {
+  transform: translateX(100%);
+}
+
+.subtab-bar .subtab-btn {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.subtab-bar .subtab-btn.is-active {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #08343D !important;
+}
+
+/* 3. Toggle sculptural vivant « Soleil ↔ Lune » (Bassin haut — inspiré Sun-and-Moon Liquid Glass) */
+.celestial-toggle {
+  position: relative;
+  width: 62px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.celestial-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1E7E96 0%, #3EA8BF 55%, #84D4E2 100%);
+  border: 1.2px solid rgba(255, 255, 255, 0.56);
+  box-shadow:
+    inset 0 2px 5px rgba(8, 44, 56, 0.32),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.45),
+    0 3px 10px rgba(6, 30, 38, 0.24);
+  transition: background-color 320ms var(--ease-out), border-color 320ms var(--ease-out);
+}
+
+.celestial-toggle.is-night .celestial-track {
+  background: linear-gradient(135deg, #071320 0%, #102A3E 58%, #184258 100%);
+  border-color: rgba(164, 228, 244, 0.52);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.58),
+    inset 0 -1px 1px rgba(160, 232, 248, 0.24),
+    0 0 12px rgba(90, 206, 228, 0.26);
+}
+
+.celestial-rays {
+  position: absolute;
+  inset: -4px;
+  background: radial-gradient(circle at 26% 50%, rgba(255, 226, 134, 0.65) 0%, rgba(255, 196, 86, 0.18) 38%, transparent 65%);
+  opacity: 1;
+  transition: opacity 280ms var(--ease-out);
+}
+
+.celestial-toggle.is-night .celestial-rays {
+  opacity: 0;
+}
+
+.celestial-stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 300ms var(--ease-out);
+}
+
+.celestial-toggle.is-night .celestial-stars {
+  opacity: 1;
+}
+
+.celestial-stars i {
+  position: absolute;
+  display: block;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: #EAF9FF;
+  box-shadow: 0 0 4px rgba(190, 242, 255, 0.9);
+}
+
+.celestial-stars i:nth-child(1) { top: 8px; left: 11px; }
+.celestial-stars i:nth-child(2) { top: 18px; left: 20px; width: 2px; height: 2px; opacity: 0.8; }
+.celestial-stars i:nth-child(3) { top: 11px; left: 26px; width: 1.8px; height: 1.8px; opacity: 0.7; }
+
+.celestial-orb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #FFF7D6 0%, #FFC954 44%, #E8861E 86%, #C65D0E 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.85),
+    0 0 10px rgba(255, 198, 72, 0.78),
+    0 2px 4px rgba(0, 0, 0, 0.28);
+  transform: translateX(0);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), background-color 280ms var(--ease-out);
+  overflow: hidden;
+}
+
+.celestial-toggle.is-night .celestial-orb {
+  transform: translateX(28px);
+  background: radial-gradient(circle at 32% 30%, #FFFFFF 0%, #D9F2F8 52%, #8BC6D6 100%);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.95),
+    0 0 10px rgba(154, 232, 248, 0.72),
+    0 2px 4px rgba(0, 0, 0, 0.36);
+}
+
+.celestial-crater {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(16, 46, 62, 0.76);
+  opacity: 0;
+  transform: scale(0.4) translateX(6px);
+  transition: opacity 280ms var(--ease-out), transform 300ms var(--ease-out);
+}
+
+.celestial-toggle.is-night .celestial-crater {
+  opacity: 1;
+  transform: scale(1) translateX(0);
+}
+
+/* 4. Toggle sculptural « Orbe de verre liquide » (Simulation / activations) */
+.glass-orb-toggle {
+  position: relative;
+  width: 56px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.glass-orb-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #CFDDE1 0%, #E3EFF2 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 2px 5px rgba(10, 44, 54, 0.16),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.85);
+  transition: background-color 260ms var(--ease-out);
+  overflow: hidden;
+}
+
+.glass-orb-toggle.is-on .glass-orb-track {
+  background: linear-gradient(135deg, #0E5C6C 0%, #1F8DA1 62%, #67CDD9 100%);
+  border-color: rgba(190, 242, 250, 0.75);
+  box-shadow:
+    inset 0 2px 5px rgba(5, 36, 46, 0.28),
+    0 0 10px rgba(31, 141, 161, 0.28);
+}
+
+.glass-orb-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.98) 0%, rgba(232, 245, 248, 0.92) 60%, rgba(194, 218, 224, 0.95) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 1),
+    0 2px 6px rgba(8, 38, 46, 0.22);
+  transform: translateX(0);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glass-orb-toggle.is-on .glass-orb-knob {
+  transform: translateX(24px);
+  background: radial-gradient(circle at 32% 28%, #FFFFFF 0%, #D9F7FB 58%, #9BE3EE 100%);
+}
+
+/* 5. Pilules Clear Liquid Glass en haut de l'aquarium */
+#view-bassin .aquarium-pill,
+#view-bassin .aquarium-icon-btn {
+  background: rgba(10, 48, 62, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(8, 34, 44, 0.24),
+    0 4px 14px rgba(6, 28, 36, 0.20);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+}
+
+#view-bassin .aquarium-icon-btn.is-primary {
+  background: linear-gradient(180deg, rgba(246, 252, 254, 0.90) 0%, rgba(224, 243, 248, 0.78) 100%);
+  color: #072F3A;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 1),
+    0 4px 14px rgba(6, 30, 38, 0.22);
+}
+
+/* 6. Tiroir Bassin avec CAUSTIQUES AQUATIQUES VIVANTES (Image 3) */
+.liquid-drawer-shell {
+  position: relative;
+  z-index: 4;
+  max-width: 720px;
+  margin: -54px auto 0;
+  border-radius: 28px 28px 0 0;
+  overflow: hidden;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.78);
+}
+
+.drawer-caustic-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+}
+
+#view-bassin .liquid-drawer-shell #aquariumDataHost {
+  position: relative;
+  z-index: 1;
+  max-width: none;
+  margin: 0;
+}
+
+#view-bassin .liquid-drawer {
+  margin: 0 !important;
+  border-radius: 28px 28px 0 0 !important;
+  background: linear-gradient(
+    180deg,
+    rgba(224, 240, 245, 0.68) 0%,
+    rgba(218, 238, 244, 0.24) 30%,
+    rgba(210, 234, 242, 0.16) 76%,
+    rgba(217, 235, 240, 0.96) 100%
+  ) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72) !important;
+}
+
+#view-bassin.is-night-water .liquid-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(20, 56, 68, 0.64) 0%,
+    rgba(16, 48, 60, 0.26) 34%,
+    rgba(16, 48, 60, 0.24) 78%,
+    rgba(24, 62, 75, 0.96) 100%
+  ) !important;
+  box-shadow: inset 0 1px 0 rgba(176, 232, 245, 0.26) !important;
+}
+
+/* Cartes groupes Liquid Glass translucides laissant danser les caustiques dessous */
+#view-bassin .aquarium-group-row {
+  background: rgba(255, 255, 255, 0.50);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.86),
+    0 2px 6px rgba(10, 54, 66, 0.06);
+  color: #062129;
+}
+
+#view-bassin .aquarium-group-row:active,
+#view-bassin .aquarium-group-row.is-selected {
+  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(13, 69, 80, 0.36);
+}
+
+#view-bassin.is-night-water .aquarium-group-row {
+  background: rgba(16, 52, 66, 0.52);
+  border: 1px solid rgba(172, 230, 244, 0.26);
+  box-shadow: inset 0 1px 0 rgba(200, 244, 252, 0.16);
+  color: #F4FBFC;
+}
+
+#view-bassin .bassin-disclosures {
+  margin-top: 2px;
+}
+
+/* Fix Night mode bottom background behind floating dock + hinge-ribbon clearance */
+.app-shell:has(#view-bassin.is-active.is-night-water) .main-content {
+  background: linear-gradient(180deg, #061D26 0%, #103542 48%, #183E4B 100%) !important;
+}
+
+.hinge-ribbon {
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 18px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-bar-lens,
+  .subtab-lens,
+  .celestial-orb,
+  .celestial-crater,
+  .glass-orb-knob {
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .tab-bar {
+    background: #EEF6F8 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  #view-bassin .aquarium-pill,
+  #view-bassin .aquarium-icon-btn {
+    background: #0B3644 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  #view-bassin .aquarium-group-row {
+    background: #FFFFFF !important;
+  }
+}
