@@ -8,8 +8,9 @@
 const OPS_DB_NAME = 'risonatore_operations';
 const OPS_DB_VERSION = 1;
 const EMO_DB_NAME = 'risonatore_emotions_private';
-const EMO_DB_VERSION = 1;
+const EMO_DB_VERSION = 2;
 const EMO_LS_FALLBACK_KEY = 'risonatore_emotions_private_v1';
+const DRAWINGS_LS_FALLBACK_KEY = 'risonatore_private_drawings_v1';
 
 function readAllEmoFallback() {
   try {
@@ -27,6 +28,25 @@ function writeAllEmoFallback(allDrops) {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
     window.localStorage.setItem(EMO_LS_FALLBACK_KEY, JSON.stringify(allDrops));
+  } catch {}
+}
+
+function readAllDrawingsFallback() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(DRAWINGS_LS_FALLBACK_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return null;
+  }
+}
+
+function writeAllDrawingsFallback(allDrawings) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(DRAWINGS_LS_FALLBACK_KEY, JSON.stringify(allDrawings));
   } catch {}
 }
 
@@ -90,7 +110,8 @@ export class RisonatoreStore {
       groups: new Map(),
       events: [],
       settings: { ...DEFAULT_SETTINGS },
-      emotions: []
+      emotions: [],
+      drawings: []
     };
   }
 
@@ -118,6 +139,10 @@ export class RisonatoreStore {
         if (!db.objectStoreNames.contains('drops')) {
           const d = db.createObjectStore('drops', { keyPath: 'id' });
           d.createIndex('byShiftDate', 'shiftDateISO', { unique: false });
+        }
+        if (!db.objectStoreNames.contains('drawings')) {
+          const dr = db.createObjectStore('drawings', { keyPath: 'id' });
+          dr.createIndex('byCreatedAt', 'createdAtMs', { unique: false });
         }
       });
     } catch {
@@ -278,6 +303,47 @@ export class RisonatoreStore {
     } else {
       const ls = readAllEmoFallback();
       if (ls !== null) writeAllEmoFallback(ls.filter((d) => d.shiftDateISO !== shiftDateISO));
+    }
+  }
+
+  // Private practice drawings (Galerie — strictly local on phone, NEVER in ops export)
+  async listMirrorDrawings() {
+    if (this.memoryMode || !this.emoDb) {
+      const ls = readAllDrawingsFallback();
+      const source = ls !== null ? ls : this.mem.drawings;
+      return [...source].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+    }
+    const tx = this.emoDb.transaction('drawings', 'readonly');
+    const rows = (await reqPromise(tx.objectStore('drawings').getAll())) || [];
+    return rows.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+  }
+
+  async addMirrorDrawing(drawing) {
+    const record = {
+      id: drawing.id || `draw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      practiceId: drawing.practiceId || 'libre',
+      practiceTitle: drawing.practiceTitle || 'Dessin',
+      shiftDateISO: drawing.shiftDateISO || getTodayISO(),
+      createdAtMs: drawing.createdAtMs || Date.now(),
+      dataUrl: drawing.dataUrl || ''
+    };
+    this.mem.drawings.push(record);
+    if (!this.memoryMode && this.emoDb) {
+      await idbTx(this.emoDb, 'drawings', 'readwrite', (store) => store.put(record));
+    } else {
+      const ls = readAllDrawingsFallback();
+      if (ls !== null) writeAllDrawingsFallback([record, ...ls]);
+    }
+    return record;
+  }
+
+  async deleteMirrorDrawing(id) {
+    this.mem.drawings = this.mem.drawings.filter((d) => d.id !== id);
+    if (!this.memoryMode && this.emoDb) {
+      await idbTx(this.emoDb, 'drawings', 'readwrite', (store) => store.delete(id));
+    } else {
+      const ls = readAllDrawingsFallback();
+      if (ls !== null) writeAllDrawingsFallback(ls.filter((d) => d.id !== id));
     }
   }
 

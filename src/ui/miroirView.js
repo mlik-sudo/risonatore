@@ -12,6 +12,12 @@ import {
   renderWatercolorArtwork,
   exportArtworkPngDataUrl
 } from '../viz/mirrorCanvas.js';
+import {
+  renderPratiquesSection,
+  renderGalerieSection,
+  openPracticeStudio,
+  openSavedDrawingViewer
+} from './mirrorPractices.js';
 import { escapeHtml } from './icons.js';
 
 const SHIFT_START_MIN = 9 * 60;
@@ -27,22 +33,34 @@ function formatMomentsPhrase(count) {
   return `${count} moments notés aujourd’hui`;
 }
 
-export function renderMiroirView(container, state, { onAddDrop, onDeleteLast, showToast }) {
+export function renderMiroirView(
+  container,
+  state,
+  { onAddDrop, onDeleteLast, onSaveDrawing, onDeleteDrawing, showToast }
+) {
   const drops = state.emotionDrops || [];
+  const drawings = state.mirrorDrawings || [];
+  const subTab = state.mirrorSubTab || 'toile';
   const openPigments = EMOTION_PIGMENTS.filter((p) => p.pole === 'open');
   const heavyPigments = EMOTION_PIGMENTS.filter((p) => p.pole === 'heavy');
   const nowMin = currentMinuteOfDay();
 
   // Consume one-shot 1-second watercolor spread animation ID (so re-renders stay 100% static)
-  const animateDropId = state.lastAddedDropId || null;
-  state.lastAddedDropId = null;
+  const animateDropId = subTab === 'toile' ? state.lastAddedDropId || null : null;
+  if (subTab === 'toile') state.lastAddedDropId = null;
 
-  container.innerHTML = `
-    <div class="mirror-header">
-      <h2 class="sheet-title">Miroir Émotionnel</h2>
-      <span class="brand-sub">Observation privée · Local</span>
-    </div>
+  const rerender = () =>
+    renderMiroirView(container, state, {
+      onAddDrop,
+      onDeleteLast,
+      onSaveDrawing,
+      onDeleteDrawing,
+      showToast
+    });
 
+  const bodyHtml =
+    subTab === 'toile'
+      ? `
     <!-- TOILE DU JOUR (PAPIER AQUARELLE 9 h – 17 h) -->
     <section class="card mirror-paper-card">
       <div class="mirror-paper-frame">
@@ -103,7 +121,72 @@ export function renderMiroirView(container, state, { onAddDrop, onDeleteLast, sh
         </div>
       </div>
     </section>
+  `
+      : subTab === 'pratiques'
+        ? `<div id="mirrorPratiquesHost"></div>`
+        : `<div id="mirrorGalerieHost"></div>`;
+
+  container.innerHTML = `
+    <div class="mirror-header">
+      <h2 class="sheet-title">Miroir Émotionnel</h2>
+      <span class="brand-sub">Observation privée · Local</span>
+    </div>
+
+    <div class="mirror-subtab-bar" role="tablist" aria-label="Sections du Miroir">
+      <button type="button" class="mirror-subtab-btn ${subTab === 'toile' ? 'is-active' : ''}" role="tab" aria-selected="${subTab === 'toile'}" data-mirror-subtab="toile">Toile du jour</button>
+      <button type="button" class="mirror-subtab-btn ${subTab === 'pratiques' ? 'is-active' : ''}" role="tab" aria-selected="${subTab === 'pratiques'}" data-mirror-subtab="pratiques">Pratiques</button>
+      <button type="button" class="mirror-subtab-btn ${subTab === 'galerie' ? 'is-active' : ''}" role="tab" aria-selected="${subTab === 'galerie'}" data-mirror-subtab="galerie">Galerie${drawings.length ? ` (${drawings.length})` : ''}</button>
+    </div>
+
+    ${bodyHtml}
   `;
+
+  // Bind 3 sub-tabs at top of Miroir
+  container.querySelectorAll('[data-mirror-subtab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.mirrorSubtab;
+      if (!next || next === state.mirrorSubTab) return;
+      state.mirrorSubTab = next;
+      rerender();
+    });
+  });
+
+  if (subTab === 'pratiques') {
+    const host = container.querySelector('#mirrorPratiquesHost');
+    if (host) {
+      renderPratiquesSection(host, {
+        onOpenPractice: (practice) => {
+          openPracticeStudio(practice, {
+            onFinish: async (payload) => {
+              await onSaveDrawing?.(payload);
+            }
+          });
+        }
+      });
+    }
+    return;
+  }
+
+  if (subTab === 'galerie') {
+    const host = container.querySelector('#mirrorGalerieHost');
+    if (host) {
+      renderGalerieSection(host, drawings, {
+        onOpenDrawing: (drawing) => {
+          openSavedDrawingViewer(drawing, {
+            onDelete: async (id) => {
+              await onDeleteDrawing?.(id);
+            },
+            showToast
+          });
+        },
+        onGoPratiques: () => {
+          state.mirrorSubTab = 'pratiques';
+          rerender();
+        }
+      });
+    }
+    return;
+  }
 
   // Render watercolor canvas (with optional 1-second spread for the newest trace)
   const canvas = container.querySelector('#mirrorCanvas');
@@ -200,7 +283,7 @@ export function renderMiroirView(container, state, { onAddDrop, onDeleteLast, sh
     if (state.mirrorShowRetroTime && state.mirrorCustomMin === null) {
       state.mirrorCustomMin = Math.max(SHIFT_START_MIN, Math.min(SHIFT_END_MIN, currentMinuteOfDay()));
     }
-    renderMiroirView(container, state, { onAddDrop, onDeleteLast, showToast });
+    rerender();
   });
 
   container.querySelectorAll('[data-retro-shift]').forEach((b) => {
@@ -209,14 +292,14 @@ export function renderMiroirView(container, state, { onAddDrop, onDeleteLast, sh
       const maxAllowed = curNow >= SHIFT_START_MIN && curNow <= SHIFT_END_MIN ? curNow : SHIFT_END_MIN;
       const base = state.mirrorCustomMin ?? Math.min(maxAllowed, SHIFT_END_MIN);
       state.mirrorCustomMin = Math.max(SHIFT_START_MIN, Math.min(maxAllowed, base + Number(b.dataset.retroShift)));
-      renderMiroirView(container, state, { onAddDrop, onDeleteLast, showToast });
+      rerender();
     });
   });
 
   container.querySelector('#resetRetroNowBtn')?.addEventListener('click', () => {
     state.mirrorCustomMin = null;
     state.mirrorShowRetroTime = false;
-    renderMiroirView(container, state, { onAddDrop, onDeleteLast, showToast });
+    rerender();
   });
 }
 

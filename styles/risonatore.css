@@ -4765,6 +4765,453 @@ body.bassin-fullscreen-active .tab-bar {
   box-shadow: 0 10px 28px rgba(10, 42, 52, 0.14);
 }
 
+/* ============================================================================
+   V2.13 — MIROIR : 3 ONGLETS (TOILE DU JOUR · PRATIQUES · GALERIE) & ATELIER DOIGT
+   (Strictement scoped à #view-miroir et à l'atelier — 0 impact sur la Toile ni Comptoir/Bassin)
+   ============================================================================ */
+
+/* 3-part segmented bar at top of Miroir */
+#view-miroir .mirror-subtab-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: rgba(204, 224, 230, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 2px rgba(13, 69, 80, 0.07);
+}
+
+#view-miroir .mirror-subtab-btn {
+  min-height: 34px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #365660;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+
+#view-miroir .mirror-subtab-btn.is-active {
+  background: #FFFFFF;
+  color: #123D47;
+  font-weight: 600;
+  box-shadow: 0 2px 7px rgba(13, 69, 80, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* 5 illustrated Practice cards */
+#view-miroir .practices-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#view-miroir .practice-card {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: #FBFEFE;
+  border: 1px solid rgba(13, 69, 80, 0.11);
+  box-shadow: 0 2px 10px rgba(10, 42, 52, 0.04);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+
+#view-miroir .practice-card:active {
+  transform: scale(0.985);
+  border-color: rgba(13, 69, 80, 0.28);
+}
+
+#view-miroir .practice-card-art {
+  width: 78px;
+  height: 78px;
+  border-radius: 13px;
+  overflow: hidden;
+  border: 1px solid rgba(186, 176, 158, 0.48);
+  background: #FCFBF7;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 3px rgba(120, 108, 88, 0.08);
+}
+
+#view-miroir .practice-card-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#view-miroir .practice-card-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#view-miroir .practice-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+#view-miroir .practice-card-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #133B45;
+  line-height: 1.25;
+}
+
+#view-miroir .practice-duration-pill {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(13, 69, 80, 0.07);
+  color: #365B65;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#view-miroir .practice-card-prompt {
+  margin: 0;
+  font-size: 12.2px;
+  line-height: 1.38;
+  color: #375761;
+}
+
+#view-miroir .practice-card-guide {
+  font-size: 11px;
+  font-weight: 600;
+  color: #54757F;
+}
+
+/* Local Galerie grid & empty state */
+#view-miroir .galerie-empty-card {
+  background: #FBFEFE;
+  border: 1px solid rgba(13, 69, 80, 0.11);
+  border-radius: 20px;
+  padding: 28px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+#view-miroir .galerie-empty-title {
+  margin: 2px 0 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #163E48;
+}
+
+#view-miroir .galerie-empty-sub {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #466670;
+  max-width: 280px;
+}
+
+#view-miroir .galerie-count-note {
+  margin: 0 2px 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #3A5C66;
+}
+
+#view-miroir .galerie-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 680px) {
+  #view-miroir .galerie-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+#view-miroir .galerie-card {
+  padding: 8px;
+  border-radius: 16px;
+  background: #FBFEFE;
+  border: 1px solid rgba(13, 69, 80, 0.11);
+  box-shadow: 0 2px 10px rgba(10, 42, 52, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+  cursor: pointer;
+}
+
+#view-miroir .galerie-thumb-frame {
+  width: 100%;
+  aspect-ratio: 960 / 1140;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid rgba(186, 176, 158, 0.44);
+  background: #FCFBF7;
+}
+
+#view-miroir .galerie-thumb-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#view-miroir .galerie-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px;
+}
+
+#view-miroir .galerie-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #163E48;
+  line-height: 1.25;
+}
+
+#view-miroir .galerie-card-date {
+  font-size: 11px;
+  color: #4D6C76;
+}
+
+/* Interactive finger-drawing sheet (Fullscreen Practice Studio) */
+.fullscreen-overlay.is-practice-studio {
+  padding: calc(8px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px));
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 6px;
+  background: #EAF2F4;
+}
+
+.practice-studio-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.studio-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.studio-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #123D47;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.studio-duration {
+  font-size: 11px;
+  font-weight: 500;
+  color: #476872;
+  white-space: nowrap;
+}
+
+.studio-nav-btn,
+.studio-finish-btn {
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.studio-prompt-line {
+  flex: 0 0 auto;
+  margin: 0 auto 2px;
+  max-width: 560px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #365660;
+}
+
+.studio-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  overflow: hidden;
+}
+
+.studio-draw-canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 960 / 1140;
+  border-radius: 16px;
+  border: 1px solid rgba(186, 176, 158, 0.48);
+  background: #FCFBF7;
+  box-shadow: 0 8px 24px rgba(10, 42, 52, 0.12);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+
+.studio-toolbar {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 9px 10px 8px;
+  border-radius: 18px;
+  background: rgba(251, 254, 254, 0.94);
+  border: 1px solid rgba(13, 69, 80, 0.12);
+  box-shadow: 0 4px 16px rgba(10, 42, 52, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.studio-colors-row {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  justify-items: center;
+}
+
+.studio-swatch {
+  width: 34px;
+  height: 34px;
+  padding: 3px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(13, 69, 80, 0.14);
+  background: linear-gradient(145deg, #FFFFFF 0%, #EEF3F5 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+.studio-swatch-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.52) 0%, transparent 56%),
+    var(--swatch-hex);
+}
+
+.studio-swatch.is-selected {
+  transform: scale(1.12);
+  border-color: #123D47;
+  box-shadow: 0 0 0 2px rgba(18, 61, 71, 0.24);
+}
+
+.studio-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.studio-brush-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.studio-brush-btn {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(13, 69, 80, 0.14);
+  background: rgba(235, 245, 247, 0.65);
+  color: #2B4C56;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.studio-brush-btn.is-selected {
+  background: #123D47;
+  border-color: #123D47;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.studio-brush-dot {
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.studio-undo-btn {
+  min-height: 34px !important;
+  padding: 0 14px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  white-space: nowrap;
+}
+
+.studio-undo-btn:disabled {
+  opacity: 0.42;
+}
+
+/* Saved drawing fullscreen viewer header */
+.viewer-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.viewer-date {
+  font-size: 11px;
+  color: #4A6872;
+}
+
+.viewer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.viewer-delete-btn {
+  color: #A63A2A !important;
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .tab-bar {
     background: #F1F8FA !important;

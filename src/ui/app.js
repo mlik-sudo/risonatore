@@ -78,6 +78,8 @@ const state = {
   auditUncertainLines: [],
   // Tranche 3: Bassin Simulation & Private Miroir Emotion state
   emotionDrops: [],
+  mirrorDrawings: [],
+  mirrorSubTab: 'toile', // 'toile' | 'pratiques' | 'galerie'
   mirrorLayout: 'frise',
   mirrorShowRetroTime: false,
   mirrorCustomMin: null,
@@ -173,7 +175,7 @@ async function init() {
       window.location.reload();
     });
     navigator.serviceWorker
-      .register('./sw.js?v=2.12')
+      .register('./sw.js?v=2.13')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -183,6 +185,7 @@ async function init() {
   state.settings = await state.store.getSettings();
   state.groups = await state.store.listGroupsForDate(state.shiftDateISO);
   state.emotionDrops = await state.store.listEmotionDrops(state.shiftDateISO);
+  state.mirrorDrawings = await state.store.listMirrorDrawings();
 
   els.shiftDateLabel.textContent = formatFrenchDate(state.shiftDateISO);
   els.museumSelect.value = state.settings.activeMuseum;
@@ -2287,6 +2290,24 @@ function renderMiroirPreview() {
       state.emotionDrops = await state.store.listEmotionDrops(state.shiftDateISO);
       renderMiroirPreview();
       showToast('Journée démo émotionnelle chargée (14 touches)');
+    },
+    onSaveDrawing: async ({ practiceId, practiceTitle, dataUrl }) => {
+      await state.store.addMirrorDrawing({
+        practiceId,
+        practiceTitle,
+        dataUrl,
+        shiftDateISO: state.shiftDateISO
+      });
+      state.mirrorDrawings = await state.store.listMirrorDrawings();
+      state.mirrorSubTab = 'galerie';
+      renderMiroirPreview();
+      showToast('Dessin rangé dans la Galerie (local)');
+    },
+    onDeleteDrawing: async (id) => {
+      await state.store.deleteMirrorDrawing(id);
+      state.mirrorDrawings = await state.store.listMirrorDrawings();
+      renderMiroirPreview();
+      showToast('Dessin supprimé de la Galerie');
     },
     showToast
   });

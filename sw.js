@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.12-miroir-watercolor-craft';
+const CACHE_NAME = 'risonatore-v2.13-miroir-pratiques-galerie';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -33,6 +33,7 @@ const CORE_ASSETS = [
   './src/bassin3d/lib/SkeletonUtils.js',
   './src/ui/icons.js',
   './src/ui/bassinView.js',
+  './src/ui/mirrorPractices.js',
   './src/ui/miroirView.js',
   './src/ui/app.js'
 ];

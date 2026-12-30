@@ -164,3 +164,28 @@ test('Store 05. Shift summary tracks absent groups, demanding groups, and longes
   assert.equal(summary.longestGroups[0].groupName, 'École Alpha');
   assert.equal(summary.longestGroups[0].durationSec, 215);
 });
+
+test('Store 06. Private practice drawings persist locally and stay 100% isolated from operational exports', async () => {
+  const store = new RisonatoreStore();
+  await store.init();
+
+  const saved = await store.addMirrorDrawing({
+    practiceId: 'mandala',
+    practiceTitle: 'Mandala de l’instant',
+    shiftDateISO: '2027-01-14',
+    dataUrl: 'data:image/png;base64,iVBORw0KGgo='
+  });
+  assert.ok(saved.id);
+
+  const list = await store.listMirrorDrawings();
+  assert.equal(list.length, 1);
+  assert.equal(list[0].practiceId, 'mandala');
+
+  const snap = await store.exportOperationsSnapshot('2027-01-14');
+  assert.equal('drawings' in snap, false);
+  assert.equal('mirrorDrawings' in snap, false);
+
+  await store.deleteMirrorDrawing(saved.id);
+  const afterDelete = await store.listMirrorDrawings();
+  assert.equal(afterDelete.length, 0);
+});
