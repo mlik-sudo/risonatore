@@ -1,9 +1,10 @@
-const CACHE_NAME = 'risonatore-v1.2-vague1';
+const CACHE_NAME = 'risonatore-v1.3-aquarium';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/icon.svg',
+  './assets/bassin-stlaurent.jpg',
   './styles/risonatore.css',
   './rules/eplv-2025.json',
   './src/rules/index.js',

@@ -1838,3 +1838,210 @@ body {
     border-bottom: 1px solid #CCCCCC;
   }
 }
+
+
+/* ============================================================================
+   VAGUE 3 : VRAI BASSIN AQUATIQUE DU SAINT-LAURENT (Immersif + Plein écran)
+   ============================================================================ */
+.aquarium-stage {
+  position: relative;
+  width: 100%;
+  height: 360px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #0F445B;
+  border: 1px solid rgba(22, 92, 108, 0.28);
+  box-shadow: 0 10px 28px rgba(15, 42, 54, 0.16);
+}
+
+@media (min-width: 720px) {
+  .aquarium-stage {
+    height: 440px;
+  }
+}
+
+.aquarium-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: manipulation;
+}
+
+.aquarium-top-bar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.aquarium-top-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.aquarium-pill {
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: rgba(11, 36, 48, 0.62);
+  color: #F4F8F9;
+  font-size: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.aquarium-icon-btn {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(11, 36, 48, 0.62);
+  color: #F4F8F9;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.aquarium-icon-btn.is-primary {
+  background: rgba(244, 241, 234, 0.92);
+  color: #0D3A46;
+  border-color: transparent;
+}
+
+.fish-inspect-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  background: rgba(10, 32, 42, 0.86);
+  color: #F4F8F9;
+  padding: 8px 14px;
+  border-radius: 14px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 90%;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.fish-inspect-tag span {
+  font-size: 11px;
+  color: rgba(225, 242, 248, 0.84);
+}
+
+.aquarium-drawer {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aquarium-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.aquarium-big-count {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+  line-height: 1.1;
+}
+
+.aquarium-sub-count {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+
+.aquarium-time-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.aquarium-time {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.aquarium-status-pill {
+  padding: 7px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-subtle, #EAE5DA);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.aquarium-gauge-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.aquarium-gauge-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: #E2DDD2;
+  overflow: hidden;
+}
+
+.aquarium-gauge-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #1E7A8C, #165C6C, #C48332);
+  transition: width 300ms var(--ease-out);
+}
+
+.aquarium-gauge-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.aquarium-flow-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--color-text-secondary);
+}
+
+.species-legend-grid {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.species-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--color-text);
+}
+
+.fullscreen-hud {
+  transition: opacity 400ms ease;
+}

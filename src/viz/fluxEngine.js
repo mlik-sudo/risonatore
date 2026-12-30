@@ -40,9 +40,102 @@ export function getEmotionMeta(id) {
   return EMOTION_PIGMENTS.find((p) => p.id === id) || EMOTION_PIGMENTS[0];
 }
 
+export const ST_LAWRENCE_SPECIES = Object.freeze({
+  GroupeScolaire: {
+    id: 'hareng',
+    name: 'Hareng atlantique',
+    role: 'Scolaire',
+    bodyTop: '#2B5B78',
+    bodyMid: '#9CC4D8',
+    belly: '#E8F3F8',
+    fin: 'rgba(180, 218, 236, 0.72)',
+    accent: '#4F8EA8',
+    speed: 1.05,
+    scale: 0.92
+  },
+  TourOperateur: {
+    id: 'saumon',
+    name: 'Saumon atlantique',
+    role: 'Tour Opérateur',
+    bodyTop: '#244A63',
+    bodyMid: '#7BA8BE',
+    belly: '#DCE9EE',
+    fin: 'rgba(145, 190, 210, 0.72)',
+    accent: '#D8A464',
+    speed: 1.15,
+    scale: 1.18
+  },
+  CDJ_Ville: {
+    id: 'sebaste',
+    name: 'Sébaste du golfe',
+    role: 'CDJ Ville',
+    bodyTop: '#A83A2B',
+    bodyMid: '#E26E4B',
+    belly: '#F6B898',
+    fin: 'rgba(242, 132, 92, 0.76)',
+    accent: '#F59B6C',
+    speed: 1.0,
+    scale: 1.02
+  },
+  CDJ_HorsVille: {
+    id: 'sebaste_dore',
+    name: 'Sébaste doré',
+    role: 'Camp de jour',
+    bodyTop: '#A85C28',
+    bodyMid: '#DE9249',
+    belly: '#F8D4A4',
+    fin: 'rgba(235, 165, 92, 0.74)',
+    accent: '#F0B66B',
+    speed: 1.0,
+    scale: 1.0
+  },
+  BesoinsParticuliers: {
+    id: 'esturgeon',
+    name: 'Esturgeon noir',
+    role: 'Besoins particuliers',
+    bodyTop: '#4A5449',
+    bodyMid: '#8C9B84',
+    belly: '#D8DFCE',
+    fin: 'rgba(170, 185, 162, 0.72)',
+    accent: '#B5C4A8',
+    speed: 0.72,
+    scale: 1.32
+  },
+  Groupe_0_4_payant: {
+    id: 'eperlan',
+    name: 'Éperlan nacré',
+    role: '0–4 ans',
+    bodyTop: '#4B8280',
+    bodyMid: '#A6D8CE',
+    belly: '#ECFAF7',
+    fin: 'rgba(195, 240, 232, 0.74)',
+    accent: '#7EC4B8',
+    speed: 1.12,
+    scale: 0.76
+  },
+  Autres: {
+    id: 'morue',
+    name: 'Morue du Saint-Laurent',
+    role: 'Standard',
+    bodyTop: '#485F47',
+    bodyMid: '#98A886',
+    belly: '#E3E6D8',
+    fin: 'rgba(182, 196, 164, 0.72)',
+    accent: '#C4AF6A',
+    speed: 0.9,
+    scale: 1.1
+  }
+});
+
+export function getSpeciesForGroupType(groupType) {
+  return ST_LAWRENCE_SPECIES[groupType] || ST_LAWRENCE_SPECIES.Autres;
+}
+
 /**
  * Computes realistic museum exit minute using the Master itinerary:
- *   t_sortie = min(t_entree + naturalDuration, t_next_activity - 15)
+ *   - Advance arrival waits for scheduled visit start: effectiveStart = max(entryMin, schedMin)
+ *   - On-site lunch room keeps 0 travel buffer; another museum subtracts 15 min travel buffer
+ *   - Ignores activities > 150 min away; enforces minimum 15 min stay
  */
 export function computeGroupExitMin(group, entryMin, museum, rules) {
   const mCfg = rules?.museums?.[museum] || {};
@@ -58,15 +151,19 @@ export function computeGroupExitMin(group, entryMin, museum, rules) {
 
   let exitMin = entryMin + naturalDur;
 
-  // Cap by next distinct activity minus 15 min buffer
-  for (const act of activities) {
-    const actMin = parseTimeToMin(act.time);
-    if (actMin !== null && actMin > entryMin + 15) {
-      const capped = actMin - exitBuffer;
-      if (capped > entryMin + 15 && capped < exitMin) {
-        exitMin = capped;
-      }
-      break;
+  // Cap by next distinct activity (on-site lunch = 0 travel buffer, other museum = -15 min)
+  const sortedNext = activities
+    .map((act) => ({ act, actMin: parseTimeToMin(act.time) }))
+    .filter(({ actMin }) => actMin !== null && actMin > entryMin + 15 && actMin - entryMin <= 150)
+    .sort((a, b) => a.actMin - b.actMin);
+
+  if (sortedNext.length > 0) {
+    const { act, actMin } = sortedNext[0];
+    const onSiteMeal = Boolean(act.isLunchRoom) && (!act.museum || act.museum === museum);
+    const buffer = onSiteMeal ? 0 : exitBuffer;
+    const capped = Math.max(actMin - buffer, entryMin + 15);
+    if (capped < exitMin) {
+      exitMin = capped;
     }
   }
 
@@ -189,8 +286,11 @@ export function computePondState(groups, museum, rules, nowMin, simOptions = nul
 
     const isValidated = g.status === GROUP_STATUS.VISITE || g.status === GROUP_STATUS.FIN_DE_VISITE;
 
+    const species = getSpeciesForGroupType(g.groupType);
+
     if (isValidated) {
-      const entryMin = getGroupRealEntryMin(g) ?? schedMin ?? nowMin;
+      const rawEntry = getGroupRealEntryMin(g) ?? schedMin ?? nowMin;
+      const entryMin = schedMin !== null ? Math.max(rawEntry, schedMin) : rawEntry;
       const count = Number(g.lastCalculation?.totalPresent ?? expCount) || 15;
       const exitMin = computeGroupExitMin(g, entryMin, targetMuseum, rules);
 
@@ -201,6 +301,8 @@ export function computePondState(groups, museum, rules, nowMin, simOptions = nul
         active.push({
           id: g.id,
           name: g.groupName,
+          groupType: g.groupType,
+          species,
           count,
           expectedCount: expCount || null,
           color,
@@ -214,6 +316,8 @@ export function computePondState(groups, museum, rules, nowMin, simOptions = nul
         exiting.push({
           id: g.id,
           name: g.groupName,
+          groupType: g.groupType,
+          species,
           count,
           color,
           progress: (nowMin - exitMin) / 12,
@@ -233,6 +337,8 @@ export function computePondState(groups, museum, rules, nowMin, simOptions = nul
         active.push({
           id: g.id,
           name: g.groupName,
+          groupType: g.groupType,
+          species,
           count: simCount,
           expectedCount: expCount,
           color,
@@ -247,6 +353,8 @@ export function computePondState(groups, museum, rules, nowMin, simOptions = nul
         approaching.push({
           id: g.id,
           name: g.groupName,
+          groupType: g.groupType,
+          species,
           count: simCount,
           color,
           delayMin: delay > 0 ? delay : 0,
@@ -254,9 +362,18 @@ export function computePondState(groups, museum, rules, nowMin, simOptions = nul
           isGhost: true
         });
       } else if (nowMin >= simExit && nowMin <= simExit + 12) {
-        exiting.push({ id: g.id, name: g.groupName, count: simCount, color, progress: (nowMin - simExit) / 12, isGhost: false });
+        exiting.push({
+          id: g.id,
+          name: g.groupName,
+          groupType: g.groupType,
+          species,
+          count: simCount,
+          color,
+          progress: (nowMin - simExit) / 12,
+          isGhost: false
+        });
       }
-    } else if (schedMin !== null && expCount > 0) {
+    } else if (g.status !== GROUP_STATUS.ABSENT && schedMin !== null && expCount > 0) {
       // Real shift: Master group not yet checked in -> pale silhouette in Approche!
       const delayMin = nowMin - schedMin;
       if (delayMin >= -45 && delayMin <= 90) {
@@ -264,6 +381,8 @@ export function computePondState(groups, museum, rules, nowMin, simOptions = nul
         approaching.push({
           id: g.id,
           name: g.groupName,
+          groupType: g.groupType,
+          species,
           count: expCount,
           color,
           delayMin: delayMin > 5 ? Math.round(delayMin) : 0,
