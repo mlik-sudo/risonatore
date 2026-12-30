@@ -175,7 +175,7 @@ async function init() {
       window.location.reload();
     });
     navigator.serviceWorker
-      .register('./sw.js?v=2.15')
+      .register('./sw.js?v=2.16')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

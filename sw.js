@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.15-atelier-interieur';
+const CACHE_NAME = 'risonatore-v2.16-watercolor-brush-fusion';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const CORE_ASSETS = [
   './src/viz/fluxEngine.js',
   './src/viz/pondCanvas.js',
   './src/viz/causticDrawer.js',
+  './src/viz/watercolorBrush.js',
   './src/viz/mirrorCanvas.js',
   './src/bassin3d/bassin.mjs',
   './src/bassin3d/eau.mjs',

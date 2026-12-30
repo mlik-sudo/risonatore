@@ -5,6 +5,7 @@ import { loadDefaultRulesConfig } from '../src/rules/index.js';
 import { GROUP_STATUS } from '../src/store/shiftStats.js';
 import { RisonatoreStore } from '../src/store/db.js';
 import { computeDihedralPoints, MANDALA_CENTER } from '../src/ui/mandalaEngine.js';
+import { buildWatercolorSpine } from '../src/viz/watercolorBrush.js';
 import { buildFictiveDemoGroups } from '../src/store/demoShift.js';
 import {
   computeGroupExitMin,
@@ -117,4 +118,23 @@ test('Viz 06. Mandala dihedral mirror symmetry produces exact 2N radially-invari
     assert.ok(Math.abs(pts[1].x - (MANDALA_CENTER - 120)) < 1e-6);
     assert.ok(Math.abs(pts[1].y - py) < 1e-6);
   }
+});
+
+test('Viz 07. Watercolor brush spine tapers at start/end and narrows with faster finger speed', () => {
+  const slowPts = Array.from({ length: 12 }, (_, i) => ({ x: 100 + i * 25, y: 200, t: i * 120 }));
+  const fastPts = Array.from({ length: 12 }, (_, i) => ({ x: 100 + i * 25, y: 200, t: i * 10 }));
+
+  const slowSpine = buildWatercolorSpine(slowPts, 18);
+  const fastSpine = buildWatercolorSpine(fastPts, 18);
+
+  const midSlow = slowSpine.samples[Math.floor(slowSpine.samples.length / 2)].halfW;
+  const startSlow = slowSpine.samples[0].halfW;
+  const endSlow = slowSpine.samples[slowSpine.samples.length - 1].halfW;
+  const midFast = fastSpine.samples[Math.floor(fastSpine.samples.length / 2)].halfW;
+
+  // Tapers cleanly at start & end
+  assert.ok(startSlow < midSlow * 0.5);
+  assert.ok(endSlow < midSlow * 0.5);
+  // Slow stroke is fuller/wider than fast swipe
+  assert.ok(midSlow > midFast * 1.25);
 });
