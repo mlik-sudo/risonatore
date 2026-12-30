@@ -166,7 +166,16 @@ function showToast(msg) {
 // ============================================================================
 async function init() {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let reloadedForSw = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloadedForSw) return;
+      reloadedForSw = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker
+      .register('./sw.js?v=1.3.2')
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   }
 
   state.rules = await loadDefaultRulesConfig();
