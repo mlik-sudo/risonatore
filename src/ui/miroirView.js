@@ -13,9 +13,9 @@ import {
   exportArtworkPngDataUrl
 } from '../viz/mirrorCanvas.js';
 import {
-  renderPratiquesSection,
+  renderAtelierSection,
   renderGalerieSection,
-  openPracticeStudio,
+  openMandalaJourney,
   openSavedDrawingViewer
 } from './mirrorPractices.js';
 import { escapeHtml } from './icons.js';
@@ -122,8 +122,8 @@ export function renderMiroirView(
       </div>
     </section>
   `
-      : subTab === 'pratiques'
-        ? `<div id="mirrorPratiquesHost"></div>`
+      : subTab === 'atelier'
+        ? `<div id="mirrorAtelierHost"></div>`
         : `<div id="mirrorGalerieHost"></div>`;
 
   container.innerHTML = `
@@ -134,7 +134,7 @@ export function renderMiroirView(
 
     <div class="mirror-subtab-bar" role="tablist" aria-label="Sections du Miroir">
       <button type="button" class="mirror-subtab-btn ${subTab === 'toile' ? 'is-active' : ''}" role="tab" aria-selected="${subTab === 'toile'}" data-mirror-subtab="toile">Toile du jour</button>
-      <button type="button" class="mirror-subtab-btn ${subTab === 'pratiques' ? 'is-active' : ''}" role="tab" aria-selected="${subTab === 'pratiques'}" data-mirror-subtab="pratiques">Pratiques</button>
+      <button type="button" class="mirror-subtab-btn ${subTab === 'atelier' ? 'is-active' : ''}" role="tab" aria-selected="${subTab === 'atelier'}" data-mirror-subtab="atelier">Atelier intérieur</button>
       <button type="button" class="mirror-subtab-btn ${subTab === 'galerie' ? 'is-active' : ''}" role="tab" aria-selected="${subTab === 'galerie'}" data-mirror-subtab="galerie">Galerie${drawings.length ? ` (${drawings.length})` : ''}</button>
     </div>
 
@@ -151,13 +151,13 @@ export function renderMiroirView(
     });
   });
 
-  if (subTab === 'pratiques') {
-    const host = container.querySelector('#mirrorPratiquesHost');
+  if (subTab === 'atelier') {
+    const host = container.querySelector('#mirrorAtelierHost');
     if (host) {
-      renderPratiquesSection(host, {
-        onOpenPractice: (practice) => {
-          openPracticeStudio(practice, {
-            onFinish: async (payload) => {
+      renderAtelierSection(host, drops, {
+        onStartMandala: (selectedMoment) => {
+          openMandalaJourney(selectedMoment, {
+            onKeepDrawing: async (payload) => {
               await onSaveDrawing?.(payload);
             }
           });
@@ -179,8 +179,8 @@ export function renderMiroirView(
             showToast
           });
         },
-        onGoPratiques: () => {
-          state.mirrorSubTab = 'pratiques';
+        onGoAtelier: () => {
+          state.mirrorSubTab = 'atelier';
           rerender();
         }
       });

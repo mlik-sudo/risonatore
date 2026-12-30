@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.14-mandala-aquarelle';
+const CACHE_NAME = 'risonatore-v2.15-atelier-interieur';
 const CORE_ASSETS = [
   './',
   './index.html',

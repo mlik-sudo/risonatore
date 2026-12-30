@@ -321,11 +321,13 @@ export class RisonatoreStore {
   async addMirrorDrawing(drawing) {
     const record = {
       id: drawing.id || `draw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      practiceId: drawing.practiceId || 'libre',
-      practiceTitle: drawing.practiceTitle || 'Dessin',
+      practiceId: drawing.practiceId || 'mandala',
+      practiceTitle: drawing.practiceTitle || 'Mandala de l’instant',
       shiftDateISO: drawing.shiftDateISO || getTodayISO(),
       createdAtMs: drawing.createdAtMs || Date.now(),
-      dataUrl: drawing.dataUrl || ''
+      dataUrl: drawing.dataUrl || '',
+      note: typeof drawing.note === 'string' ? drawing.note.trim() : '',
+      moment: drawing.moment || null
     };
     this.mem.drawings.push(record);
     if (!this.memoryMode && this.emoDb) {

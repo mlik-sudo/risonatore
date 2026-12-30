@@ -173,17 +173,28 @@ test('Store 06. Private practice drawings persist locally and stay 100% isolated
     practiceId: 'mandala',
     practiceTitle: 'Mandala de l’instant',
     shiftDateISO: '2027-01-14',
-    dataUrl: 'data:image/png;base64,iVBORw0KGgo='
+    dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+    note: 'Calme au centre',
+    moment: {
+      minuteOfDay: 659,
+      emotionId: 'chaleur',
+      emotionLabel: 'Chaleur',
+      intensity: 3,
+      intensityLabel: 'Intense'
+    }
   });
   assert.ok(saved.id);
 
   const list = await store.listMirrorDrawings();
   assert.equal(list.length, 1);
   assert.equal(list[0].practiceId, 'mandala');
+  assert.equal(list[0].note, 'Calme au centre');
+  assert.equal(list[0].moment.emotionLabel, 'Chaleur');
 
   const snap = await store.exportOperationsSnapshot('2027-01-14');
   assert.equal('drawings' in snap, false);
   assert.equal('mirrorDrawings' in snap, false);
+  assert.equal(JSON.stringify(snap).includes('Calme au centre'), false);
 
   await store.deleteMirrorDrawing(saved.id);
   const afterDelete = await store.listMirrorDrawings();

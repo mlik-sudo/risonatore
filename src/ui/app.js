@@ -79,7 +79,7 @@ const state = {
   // Tranche 3: Bassin Simulation & Private Miroir Emotion state
   emotionDrops: [],
   mirrorDrawings: [],
-  mirrorSubTab: 'toile', // 'toile' | 'pratiques' | 'galerie'
+  mirrorSubTab: 'toile', // 'toile' | 'atelier' | 'galerie'
   mirrorLayout: 'frise',
   mirrorShowRetroTime: false,
   mirrorCustomMin: null,
@@ -175,7 +175,7 @@ async function init() {
       window.location.reload();
     });
     navigator.serviceWorker
-      .register('./sw.js?v=2.14')
+      .register('./sw.js?v=2.15')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -2291,17 +2291,19 @@ function renderMiroirPreview() {
       renderMiroirPreview();
       showToast('Journée démo émotionnelle chargée (14 touches)');
     },
-    onSaveDrawing: async ({ practiceId, practiceTitle, dataUrl }) => {
+    onSaveDrawing: async ({ practiceId, practiceTitle, dataUrl, note = '', moment = null }) => {
       await state.store.addMirrorDrawing({
         practiceId,
         practiceTitle,
         dataUrl,
+        note,
+        moment,
         shiftDateISO: state.shiftDateISO
       });
       state.mirrorDrawings = await state.store.listMirrorDrawings();
       state.mirrorSubTab = 'galerie';
       renderMiroirPreview();
-      showToast('Dessin rangé dans la Galerie (local)');
+      showToast('Dessin gardé dans la Galerie');
     },
     onDeleteDrawing: async (id) => {
       await state.store.deleteMirrorDrawing(id);
