@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { loadDefaultRulesConfig } from '../src/rules/index.js';
 import { GROUP_STATUS } from '../src/store/shiftStats.js';
 import { RisonatoreStore } from '../src/store/db.js';
+import { computeDihedralPoints, MANDALA_CENTER } from '../src/ui/mandalaEngine.js';
 import { buildFictiveDemoGroups } from '../src/store/demoShift.js';
 import {
   computeGroupExitMin,
@@ -98,4 +99,22 @@ test('Viz 05. Private emotion drops stay 100% isolated from operational JSON exp
   const raw = JSON.stringify(opsSnap);
   assert.equal(raw.includes('stress'), false);
   assert.equal(raw.includes('Retard / Rush'), false);
+});
+
+test('Viz 06. Mandala dihedral mirror symmetry produces exact 2N radially-invariant points for 6, 8, 12 branches', () => {
+  const px = MANDALA_CENTER + 120;
+  const py = MANDALA_CENTER - 210;
+  const expectedR = Math.hypot(120, -210);
+  for (const n of [6, 8, 12]) {
+    const pts = computeDihedralPoints(px, py, n);
+    assert.equal(pts.length, n * 2);
+    for (const pt of pts) {
+      const r = Math.hypot(pt.x - MANDALA_CENTER, pt.y - MANDALA_CENTER);
+      assert.ok(Math.abs(r - expectedR) < 1e-6);
+    }
+    // First pair is direct (120, -210) and mirror (-120, -210)
+    assert.ok(Math.abs(pts[0].x - (MANDALA_CENTER + 120)) < 1e-6);
+    assert.ok(Math.abs(pts[1].x - (MANDALA_CENTER - 120)) < 1e-6);
+    assert.ok(Math.abs(pts[1].y - py) < 1e-6);
+  }
 });

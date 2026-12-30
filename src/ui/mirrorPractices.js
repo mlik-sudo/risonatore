@@ -10,6 +10,7 @@
 
 import { EMOTION_PIGMENTS } from '../viz/fluxEngine.js';
 import { WATERCOLOR_PALETTE } from '../viz/mirrorCanvas.js';
+import { MandalaStudioEngine, MANDALA_SIZE } from './mandalaEngine.js';
 import { escapeHtml } from './icons.js';
 
 export const MIRROR_PRACTICES = Object.freeze([
@@ -17,9 +18,9 @@ export const MIRROR_PRACTICES = Object.freeze([
     id: 'mandala',
     title: 'Mandala de l’instant',
     guide: 'circle',
-    guideLabel: 'Guide : cercle',
+    guideLabel: 'Symétrie miroir · 6, 8 ou 12 branches',
     durationLabel: '~ 3 à 5 min',
-    prompt: 'Remplis le cercle de formes ou de couleurs simples, du centre vers le bord ou l’inverse, sans chercher de résultat précis.',
+    prompt: 'Trace librement dans le cercle : chaque geste se répète en miroir autour du centre, sans chercher de résultat précis.',
     defaultBrush: 'medium'
   },
   {
@@ -62,9 +63,11 @@ export const MIRROR_PRACTICES = Object.freeze([
 
 const BRUSH_SIZES = Object.freeze([
   { id: 'fine', label: 'Fin', radius: 7, dotPx: 6 },
-  { id: 'medium', label: 'Moyen', radius: 18, dotPx: 11 },
-  { id: 'large', label: 'Large', radius: 34, dotPx: 16 }
+  { id: 'medium', label: 'Moyen', radius: 17, dotPx: 11 },
+  { id: 'large', label: 'Large', radius: 30, dotPx: 16 }
 ]);
+
+const MANDALA_BRANCH_OPTIONS = Object.freeze([6, 8, 12]);
 
 const CANVAS_W = 960;
 const CANVAS_H = 1140;
@@ -487,6 +490,7 @@ export function openPracticeStudio(practice, { onFinish, onClose }) {
   const overlay = document.getElementById('fullscreenOverlay');
   if (!overlay) return;
 
+  const isMandala = practice.id === 'mandala';
   const pigments = EMOTION_PIGMENTS.map((p) => {
     const pal = WATERCOLOR_PALETTE[p.id] || { color: p.color, label: p.label };
     return { id: p.id, label: pal.label, color: pal.color };
@@ -495,17 +499,22 @@ export function openPracticeStudio(practice, { onFinish, onClose }) {
   let activeColor = pigments[0].color;
   let activeColorLabel = pigments[0].label;
   let activeBrushId = practice.defaultBrush || 'medium';
+  let activeBranches = 8;
   const strokes = [];
   let currentStroke = null;
   let activePointerId = null;
+  let mandalaEngine = null;
 
   const getBrushRadius = () => {
     const found = BRUSH_SIZES.find((b) => b.id === activeBrushId);
-    return found ? found.radius : 18;
+    return found ? found.radius : 17;
   };
 
+  const canvasW = isMandala ? MANDALA_SIZE : CANVAS_W;
+  const canvasH = isMandala ? MANDALA_SIZE : CANVAS_H;
+
   overlay.hidden = false;
-  overlay.className = 'fullscreen-overlay is-practice-studio';
+  overlay.className = `fullscreen-overlay is-practice-studio${isMandala ? ' is-mandala-studio' : ''}`;
   overlay.innerHTML = `
     <div class="practice-studio-topbar">
       <button type="button" id="closePracticeStudioBtn" class="btn btn-ghost btn-sm studio-nav-btn">Pratiques</button>
@@ -519,7 +528,7 @@ export function openPracticeStudio(practice, { onFinish, onClose }) {
     <p class="studio-prompt-line">${escapeHtml(practice.prompt)}</p>
 
     <div class="studio-stage">
-      <canvas id="practiceDrawCanvas" class="studio-draw-canvas" width="${CANVAS_W}" height="${CANVAS_H}" aria-label="Feuille de dessin : ${escapeHtml(practice.title)}"></canvas>
+      <canvas id="practiceDrawCanvas" class="studio-draw-canvas${isMandala ? ' is-mandala-canvas' : ''}" width="${canvasW}" height="${canvasH}" aria-label="Feuille de dessin : ${escapeHtml(practice.title)}"></canvas>
     </div>
 
     <div class="studio-toolbar">
@@ -543,6 +552,29 @@ export function openPracticeStudio(practice, { onFinish, onClose }) {
           )
           .join('')}
       </div>
+
+      ${
+        isMandala
+          ? `
+        <div class="studio-symmetry-row">
+          <span class="studio-symmetry-label">Symétrie</span>
+          <div class="studio-symmetry-group" role="radiogroup" aria-label="Nombre de branches de symétrie">
+            ${MANDALA_BRANCH_OPTIONS.map(
+              (n) => `
+              <button
+                type="button"
+                class="studio-sym-btn ${n === activeBranches ? 'is-selected' : ''}"
+                data-mandala-branches="${n}"
+                aria-checked="${n === activeBranches ? 'true' : 'false'}"
+                role="radio"
+              >${n} branches</button>
+            `
+            ).join('')}
+          </div>
+        </div>
+      `
+          : ''
+      }
 
       <div class="studio-controls-row">
         <div class="studio-brush-group" role="radiogroup" aria-label="Taille de pinceau">
@@ -570,69 +602,132 @@ export function openPracticeStudio(practice, { onFinish, onClose }) {
   `;
 
   const canvas = overlay.querySelector('#practiceDrawCanvas');
-  const ctx = canvas.getContext('2d');
   const undoBtn = overlay.querySelector('#studioUndoBtn');
-  const baseSurface = getPracticeBaseSurface(practice.guide);
-
-  const redrawAll = () => {
-    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-    ctx.drawImage(baseSurface, 0, 0);
-    for (const s of strokes) renderStroke(ctx, s);
-    if (currentStroke) renderStroke(ctx, currentStroke);
-    if (undoBtn) undoBtn.disabled = strokes.length === 0;
-  };
-
-  redrawAll();
 
   const canvasCoords = (e) => {
     const rect = canvas.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * CANVAS_W;
-    const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * CANVAS_H;
+    const x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvasW;
+    const y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvasH;
     return { x, y };
   };
 
-  canvas.addEventListener('pointerdown', (e) => {
-    if (activePointerId !== null && activePointerId !== e.pointerId) return;
-    e.preventDefault();
-    activePointerId = e.pointerId;
-    canvas.setPointerCapture?.(e.pointerId);
-    const pt = canvasCoords(e);
-    currentStroke = {
+  if (isMandala) {
+    mandalaEngine = new MandalaStudioEngine(canvas, {
+      branches: activeBranches,
       color: activeColor,
-      colorLabel: activeColorLabel,
-      radius: getBrushRadius(),
-      points: [pt]
+      radius: getBrushRadius()
+    });
+
+    const syncUndo = () => {
+      if (undoBtn) undoBtn.disabled = mandalaEngine.getStrokeCount() === 0;
     };
-    redrawAll();
-  });
 
-  canvas.addEventListener('pointermove', (e) => {
-    if (!currentStroke || e.pointerId !== activePointerId) return;
-    e.preventDefault();
-    const pt = canvasCoords(e);
-    const prev = currentStroke.points[currentStroke.points.length - 1];
-    const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y);
-    if (dist < 2.2) return;
-    currentStroke.points.push(pt);
-    redrawAll();
-  });
+    canvas.addEventListener('pointerdown', (e) => {
+      if (activePointerId !== null && activePointerId !== e.pointerId) return;
+      e.preventDefault();
+      const pt = canvasCoords(e);
+      if (!mandalaEngine.startStroke(pt.x, pt.y)) return;
+      activePointerId = e.pointerId;
+      canvas.setPointerCapture?.(e.pointerId);
+    });
 
-  const endStroke = (e) => {
-    if (!currentStroke || e.pointerId !== activePointerId) return;
-    strokes.push(currentStroke);
-    currentStroke = null;
-    activePointerId = null;
-    redrawAll();
-  };
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== activePointerId) return;
+      e.preventDefault();
+      const pt = canvasCoords(e);
+      mandalaEngine.moveStroke(pt.x, pt.y);
+    });
 
-  canvas.addEventListener('pointerup', endStroke);
-  canvas.addEventListener('pointercancel', endStroke);
+    const finishMandalaStroke = (e) => {
+      if (e.pointerId !== activePointerId) return;
+      activePointerId = null;
+      mandalaEngine.endStroke();
+      syncUndo();
+    };
+
+    canvas.addEventListener('pointerup', finishMandalaStroke);
+    canvas.addEventListener('pointercancel', finishMandalaStroke);
+
+    overlay.querySelectorAll('[data-mandala-branches]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeBranches = Number(btn.dataset.mandalaBranches) || 8;
+        mandalaEngine.setBranches(activeBranches);
+        overlay.querySelectorAll('[data-mandala-branches]').forEach((b) => {
+          const sel = b === btn;
+          b.classList.toggle('is-selected', sel);
+          b.setAttribute('aria-checked', String(sel));
+        });
+      });
+    });
+
+    undoBtn?.addEventListener('click', () => {
+      mandalaEngine.undo();
+      syncUndo();
+    });
+  } else {
+    const ctx = canvas.getContext('2d');
+    const baseSurface = getPracticeBaseSurface(practice.guide);
+
+    const redrawAll = () => {
+      ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.drawImage(baseSurface, 0, 0);
+      for (const s of strokes) renderStroke(ctx, s);
+      if (currentStroke) renderStroke(ctx, currentStroke);
+      if (undoBtn) undoBtn.disabled = strokes.length === 0;
+    };
+
+    redrawAll();
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (activePointerId !== null && activePointerId !== e.pointerId) return;
+      e.preventDefault();
+      activePointerId = e.pointerId;
+      canvas.setPointerCapture?.(e.pointerId);
+      const pt = canvasCoords(e);
+      currentStroke = {
+        color: activeColor,
+        colorLabel: activeColorLabel,
+        radius: getBrushRadius(),
+        points: [pt]
+      };
+      redrawAll();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!currentStroke || e.pointerId !== activePointerId) return;
+      e.preventDefault();
+      const pt = canvasCoords(e);
+      const prev = currentStroke.points[currentStroke.points.length - 1];
+      const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y);
+      if (dist < 2.2) return;
+      currentStroke.points.push(pt);
+      redrawAll();
+    });
+
+    const endStroke = (e) => {
+      if (!currentStroke || e.pointerId !== activePointerId) return;
+      strokes.push(currentStroke);
+      currentStroke = null;
+      activePointerId = null;
+      redrawAll();
+    };
+
+    canvas.addEventListener('pointerup', endStroke);
+    canvas.addEventListener('pointercancel', endStroke);
+
+    undoBtn?.addEventListener('click', () => {
+      if (!strokes.length) return;
+      strokes.pop();
+      redrawAll();
+    });
+  }
 
   // Color swatches
   overlay.querySelectorAll('[data-studio-color]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeColor = btn.dataset.studioColor;
       activeColorLabel = btn.dataset.studioLabel || '';
+      mandalaEngine?.setColor(activeColor);
       overlay.querySelectorAll('[data-studio-color]').forEach((b) => {
         const sel = b === btn;
         b.classList.toggle('is-selected', sel);
@@ -645,6 +740,7 @@ export function openPracticeStudio(practice, { onFinish, onClose }) {
   overlay.querySelectorAll('[data-brush-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeBrushId = btn.dataset.brushId;
+      mandalaEngine?.setRadius(getBrushRadius());
       overlay.querySelectorAll('[data-brush-id]').forEach((b) => {
         const sel = b === btn;
         b.classList.toggle('is-selected', sel);
@@ -653,14 +749,8 @@ export function openPracticeStudio(practice, { onFinish, onClose }) {
     });
   });
 
-  // Undo last stroke
-  undoBtn?.addEventListener('click', () => {
-    if (!strokes.length) return;
-    strokes.pop();
-    redrawAll();
-  });
-
   const closeOverlay = () => {
+    mandalaEngine?.destroy();
     overlay.hidden = true;
     overlay.className = 'fullscreen-overlay';
     overlay.innerHTML = '';
@@ -669,10 +759,10 @@ export function openPracticeStudio(practice, { onFinish, onClose }) {
 
   overlay.querySelector('#closePracticeStudioBtn')?.addEventListener('click', closeOverlay);
 
-  // Terminer -> save drawing into local Galerie on phone only
+  // Terminer -> save drawing into local Galerie on phone only (Mandala exports WITHOUT guides!)
   overlay.querySelector('#finishPracticeBtn')?.addEventListener('click', async () => {
-    redrawAll();
-    const dataUrl = canvas.toDataURL('image/png');
+    const dataUrl = mandalaEngine ? mandalaEngine.exportFinishedPng() : canvas.toDataURL('image/png');
+    mandalaEngine?.destroy();
     overlay.hidden = true;
     overlay.className = 'fullscreen-overlay';
     overlay.innerHTML = '';
