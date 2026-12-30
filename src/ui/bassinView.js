@@ -31,18 +31,38 @@ function formatMinHHMM(min) {
 function buildSmoothBezierPath(coords, minY, maxY) {
   if (!coords || coords.length === 0) return '';
   if (coords.length === 1) return `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  const n = coords.length;
+  const dx = [];
+  const slopes = [];
+  for (let i = 0; i < n - 1; i++) {
+    const h = Math.max(0.001, coords[i + 1][0] - coords[i][0]);
+    dx.push(h);
+    slopes.push((coords[i + 1][1] - coords[i][1]) / h);
+  }
+  // Fritsch-Carlson monotone tangents: zero overshoot or dips on flat plateaus
+  const tangents = new Array(n).fill(0);
+  tangents[0] = slopes[0];
+  tangents[n - 1] = slopes[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (slopes[i - 1] * slopes[i] <= 0) {
+      tangents[i] = 0;
+    } else {
+      const w1 = 2 * dx[i] + dx[i - 1];
+      const w2 = dx[i] + 2 * dx[i - 1];
+      tangents[i] = (w1 + w2) / (w1 / slopes[i - 1] + w2 / slopes[i]);
+    }
+  }
   const clampY = (y) => Math.max(minY, Math.min(maxY, y));
   let d = `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
-  for (let i = 0; i < coords.length - 1; i++) {
-    const p0 = coords[Math.max(0, i - 1)];
-    const p1 = coords[i];
-    const p2 = coords[i + 1];
-    const p3 = coords[Math.min(coords.length - 1, i + 2)];
-    const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
-    const cp1y = clampY(p1[1] + (p2[1] - p0[1]) / 6);
-    const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
-    const cp2y = clampY(p2[1] - (p3[1] - p1[1]) / 6);
-    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x1, y1] = coords[i];
+    const [x2, y2] = coords[i + 1];
+    const h3 = dx[i] / 3;
+    const cp1x = x1 + h3;
+    const cp1y = clampY(y1 + tangents[i] * h3);
+    const cp2x = x2 - h3;
+    const cp2y = clampY(y2 - tangents[i + 1] * h3);
+    d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
   }
   return d;
 }
@@ -56,10 +76,10 @@ function renderDualCurveSvg(points, currentMin) {
   const activePoints = shiftPoints.length >= 2 ? shiftPoints : points;
 
   const W = 380;
-  const H = 116;
-  const padL = 20;
+  const H = 126;
+  const padL = 26;
   const padR = 14;
-  const padT = 14;
+  const padT = 24;
   const padB = 22;
   const innerW = W - padL - padR;
   const innerH = H - padT - padB;
@@ -69,7 +89,8 @@ function renderDualCurveSvg(points, currentMin) {
   const maxT = activePoints[activePoints.length - 1].min;
   const spanT = Math.max(60, maxT - minT);
 
-  const maxY = Math.max(50, ...activePoints.map((p) => Math.max(p.master, p.real)));
+  const rawMax = Math.max(50, ...activePoints.map((p) => Math.max(p.master, p.real)));
+  const maxY = Math.ceil(rawMax / 25) * 25;
   const xOf = (min) => padL + ((min - minT) / spanT) * innerW;
   const yOf = (val) => padT + innerH - (val / maxY) * innerH;
 
@@ -110,6 +131,19 @@ function renderDualCurveSvg(points, currentMin) {
           <stop offset="100%" stop-color="#0D4550" stop-opacity="0"/>
         </linearGradient>
       </defs>
+      <g class="chart-legend" font-size="9" font-weight="600" fill="#35565F">
+        <line x1="${padL}" y1="10" x2="${padL + 12}" y2="10" stroke="rgba(13, 69, 80, 0.45)" stroke-width="1.3" stroke-dasharray="3 2"/>
+        <text x="${padL + 16}" y="13">Prévu</text>
+        <line class="curve-real" x1="${padL + 52}" y1="10" x2="${padL + 64}" y2="10" stroke="#157A8C" stroke-width="2" stroke-linecap="round"/>
+        <text x="${padL + 68}" y="13">Réel</text>
+        ${
+          !inShiftWindow
+            ? `<text x="${(padL + innerW).toFixed(1)}" y="13" text-anchor="end" opacity="0.88">Hors quart 9 h–17 h · actif ${formatMinHHMM(currentMin)}</text>`
+            : ''
+        }
+      </g>
+      <text x="${padL - 5}" y="${padT + 4}" text-anchor="end" font-size="8.5" fill="#35565F" opacity="0.78">${maxY}</text>
+      <text x="${padL - 5}" y="${baseY + 2}" text-anchor="end" font-size="8.5" fill="#35565F" opacity="0.78">0</text>
       ${ticks
         .map(
           (hr) =>
@@ -120,8 +154,8 @@ function renderDualCurveSvg(points, currentMin) {
       <line x1="${padL}" y1="${padT + innerH * 0.5}" x2="${padL + innerW}" y2="${padT + innerH * 0.5}" stroke="rgba(13, 69, 80, 0.11)" stroke-width="0.8" stroke-dasharray="3 3"/>
       <path d="${realArea}" fill="url(#waterRibbonGrad)"/>
       <path d="${echoArea}" fill="url(#waterEchoGrad)"/>
-      <path d="${masterPath}" fill="none" stroke="rgba(13, 69, 80, 0.28)" stroke-width="1.25" stroke-dasharray="3 3"/>
-      <path d="${realPath}" fill="none" stroke="#157A8C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="${masterPath}" fill="none" stroke="rgba(13, 69, 80, 0.34)" stroke-width="1.35" stroke-dasharray="3 3"/>
+      <path class="curve-real" d="${realPath}" fill="none" stroke="#157A8C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
       ${
         inShiftWindow
           ? `<circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="6.5" fill="rgba(21, 122, 140, 0.20)"/>
@@ -537,11 +571,11 @@ export function renderBassinView(container, state, handlers) {
         <div class="aquarium-gauge-track">
           <div class="aquarium-gauge-fill" style="width:${gaugePct}%"></div>
         </div>
-        <div class="aquarium-gauge-labels tabular">
-          <span>0</span>
-          <span>50</span>
-          <span>150</span>
-          <span>250</span>
+        <div class="aquarium-gauge-labels aquarium-gauge-ticks tabular">
+          <span class="gauge-tick" style="left:0%">0</span>
+          <span class="gauge-tick is-mid" style="left:20%">50</span>
+          <span class="gauge-tick is-mid" style="left:60%">150</span>
+          <span class="gauge-tick is-end" style="right:0">250</span>
         </div>
       </div>
 
@@ -556,8 +590,7 @@ export function renderBassinView(container, state, handlers) {
                   <button type="button" class="aquarium-group-row ${selectedFishId === g.id ? 'is-selected' : ''}" data-pond-group="${escapeHtml(g.id)}">
                     <span class="pond-dot" style="background:${dotColor}"></span>
                     <span class="aquarium-group-row-name">${escapeHtml(g.nom)}</span>
-                    <span class="aquarium-group-row-sep" aria-hidden="true">·</span>
-                    <strong class="aquarium-group-row-count tabular">${g.n}</strong>
+                    <span class="aquarium-group-row-metric"><span class="aquarium-group-row-sep" aria-hidden="true">·</span><strong class="aquarium-group-row-count tabular">${g.n}</strong></span>
                   </button>
                 `;
               })

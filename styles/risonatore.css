@@ -2837,3 +2837,566 @@ body.bassin-fullscreen-active .tab-bar {
 .app-shell:has(#view-bassin.is-active.is-night-water) .tab-btn.is-active {
   color: #8CE0EE !important;
 }
+
+
+/* ============================================================================
+   V2.4 — MAKER / CHECKER WATER-GLASS CALME (A + B + BARRE DU BAS + SOBRIÉTÉ GPU)
+   ============================================================================ */
+
+/* A. Comptoir / Calculatrice / Vérifier & Audit : surfaces mates légèrement teintées eau, zéro flou derrière chiffres */
+.top-bar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.subtab-bar {
+  background: #DAE9EC !important;
+  border: 1px solid rgba(13, 69, 80, 0.12) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.subtab-btn.is-active {
+  background: #FFFFFF !important;
+  color: #093A44 !important;
+  box-shadow: 0 1px 4px rgba(10, 46, 54, 0.08);
+}
+
+#view-comptoir .card,
+#view-comptoir .group-card,
+#view-comptoir .audit-card,
+.sheet .card,
+.sheet .audit-card,
+.sheet .galaxy-card,
+.sheet .stepper-row,
+.sheet .kpi-card,
+.sheet .bilan-list-box {
+  background: #FBFEFE !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(13, 69, 80, 0.11);
+  box-shadow: 0 1px 2px rgba(10, 37, 44, 0.022), 0 3px 10px rgba(10, 37, 44, 0.026);
+}
+
+.sheet .galaxy-card {
+  background: #FFFFFF !important;
+  border: 1.5px solid #0D4550 !important;
+}
+
+.sheet .gkpi {
+  background: #EFF6F8;
+  border: 1px solid rgba(13, 69, 80, 0.09);
+  padding: 9px 6px;
+}
+
+.sheet .gkpi-label {
+  font-size: 10.5px;
+  color: #2E4E57;
+  white-space: nowrap;
+}
+
+.sheet .gkpi-num {
+  font-variant-numeric: tabular-nums;
+  color: #082026;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.sheet .gkpi-primary .gkpi-num {
+  color: #093A44;
+}
+
+/* Contraste élevé des badges & alertes sous éclairage dur de comptoir (100 % opaques) */
+.badge-alert,
+.alert-box.is-alert {
+  background: #FBE1DE !important;
+  color: #821C15 !important;
+  border: 1px solid rgba(130, 28, 21, 0.22) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.badge-warn,
+.alert-box.is-warn {
+  background: #FCECC8 !important;
+  color: #6B3903 !important;
+  border: 1px solid rgba(107, 57, 3, 0.22) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.badge-ok {
+  background: #D8F0E9 !important;
+  color: #084E42 !important;
+  border: 1px solid rgba(8, 78, 66, 0.18) !important;
+}
+
+.badge-primary,
+.res-id,
+.alert-box.is-info {
+  background: #DCEEF1 !important;
+  color: #08353E !important;
+  border: 1px solid rgba(8, 53, 62, 0.16) !important;
+}
+
+.badge-neutral {
+  background: #E4F0F3 !important;
+  color: #27454D !important;
+  border: 1px solid rgba(13, 69, 80, 0.10);
+}
+
+/* Densité & propreté des cartes : zéro coupure de mot ni ligne orpheline */
+#view-comptoir .filter-strip {
+  gap: 5px;
+}
+
+#view-comptoir .filter-strip .chip {
+  padding: 6px 2px;
+  font-size: 11.5px;
+  letter-spacing: -0.015em;
+  overflow: visible;
+  text-overflow: clip;
+  font-variant-numeric: tabular-nums;
+}
+
+#view-comptoir .group-card,
+#view-comptoir .audit-card {
+  padding: 13px 14px;
+  gap: 7px;
+}
+
+.group-card-top {
+  align-items: center;
+  gap: 8px;
+}
+
+.group-card-top > .badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.group-id-line {
+  min-width: 0;
+  gap: 6px;
+}
+
+.group-name {
+  font-size: 15.5px;
+  line-height: 1.3;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.group-note {
+  text-wrap: pretty;
+  line-height: 1.35;
+}
+
+.audit-card .badge {
+  white-space: normal;
+  text-align: left;
+}
+
+/* Calculatrice mobile (375–430px) : steppers sans écrasement de texte + pied de page net */
+.sheet .stepper-row {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  padding: 9px 11px;
+}
+
+.sheet .stepper-info {
+  flex: 1 1 155px;
+  min-width: 140px;
+}
+
+.sheet .stepper-title {
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+.sheet .stepper-hint {
+  line-height: 1.3;
+}
+
+.sheet .stepper-controls {
+  margin-left: auto;
+  gap: 5px;
+}
+
+.sheet .step-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #EFF6F8;
+  border-color: rgba(13, 69, 80, 0.14);
+}
+
+.sheet .step-btn-quick {
+  width: auto;
+  min-width: 38px;
+  padding: 0 8px;
+}
+
+.sheet .step-val {
+  width: 46px;
+  height: 40px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-footer-row {
+  display: grid !important;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px;
+}
+
+.sheet-footer-row .btn {
+  white-space: nowrap;
+  padding: 0 11px;
+  font-size: 13px;
+}
+
+/* B. Bassin : pilules haut plus lisibles sur caustiques + tiroir verre dépoli sobre en GPU */
+#view-bassin .aquarium-pill,
+#view-bassin .aquarium-icon-btn {
+  background: rgba(8, 42, 54, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(8px) saturate(130%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
+}
+
+#view-bassin .aquarium-icon-btn.is-primary {
+  background: rgba(242, 250, 252, 0.94);
+  color: #082F39;
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+#view-bassin .liquid-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(218, 236, 241, 0.72) 0%,
+    rgba(224, 240, 244, 0.93) 28%,
+    rgba(230, 243, 247, 0.98) 100%
+  ) !important;
+  backdrop-filter: blur(10px) saturate(130%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+}
+
+#view-bassin.is-night-water .liquid-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(18, 54, 66, 0.76) 0%,
+    rgba(16, 48, 59, 0.94) 32%,
+    rgba(14, 42, 52, 0.98) 100%
+  ) !important;
+  backdrop-filter: blur(10px) saturate(125%);
+  -webkit-backdrop-filter: blur(10px) saturate(125%);
+}
+
+#view-bassin .liquid-card {
+  background: #E8F4F7 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(13, 69, 80, 0.12) !important;
+}
+
+#view-bassin.is-night-water .liquid-card {
+  background: #143A47 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: rgba(170, 224, 236, 0.20) !important;
+}
+
+.aquarium-group-row {
+  background: rgba(255, 255, 255, 0.74);
+  border: 1px solid rgba(13, 69, 80, 0.11);
+  color: #08232A;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.aquarium-group-row-count {
+  color: #08353E;
+}
+
+#view-bassin.is-night-water .aquarium-group-row {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(170, 224, 236, 0.18);
+  color: #F2FAFC;
+}
+
+/* Barre du bas sobre en GPU + micro-animations d'icônes AU TAP uniquement (180–320 ms, 0 boucle) */
+.tab-bar {
+  background: rgba(238, 246, 248, 0.92) !important;
+  backdrop-filter: blur(10px) saturate(130%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+}
+
+.water-ripple {
+  animation: waterRippleExpand 260ms var(--ease-out) forwards;
+}
+
+.tab-icon {
+  display: block;
+  transform-origin: center center;
+}
+
+.tab-btn.is-active .tab-icon {
+  stroke-width: 1.9;
+}
+
+.tab-btn.is-tab-anim .tab-icon-comptoir {
+  animation: tabCardNudge 220ms var(--ease-out) 1;
+}
+
+.tab-btn.is-tab-anim .tab-icon-bassin {
+  animation: tabFishGlide 320ms var(--ease-out) 1;
+}
+
+.tab-btn.is-tab-anim .tab-icon-bassin .fish-tail {
+  transform-origin: 8px 12px;
+  animation: tabFishTailFlick 320ms var(--ease-out) 1;
+}
+
+.tab-btn.is-tab-anim .tab-icon-miroir {
+  animation: tabMirrorPulse 260ms var(--ease-out) 1;
+}
+
+@keyframes tabCardNudge {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-2.5px) scale(1.06); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes tabFishGlide {
+  0% { transform: translateX(0) rotate(0deg); }
+  40% { transform: translateX(2.5px) translateY(-1px) rotate(-4deg); }
+  75% { transform: translateX(-0.8px) rotate(2deg); }
+  100% { transform: translateX(0) rotate(0deg); }
+}
+
+@keyframes tabFishTailFlick {
+  0% { transform: rotate(0deg); }
+  35% { transform: rotate(14deg); }
+  70% { transform: rotate(-10deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes tabMirrorPulse {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-btn.is-tab-anim .tab-icon-comptoir,
+  .tab-btn.is-tab-anim .tab-icon-bassin,
+  .tab-btn.is-tab-anim .tab-icon-bassin .fish-tail,
+  .tab-btn.is-tab-anim .tab-icon-miroir,
+  .water-ripple {
+    animation: none !important;
+  }
+}
+
+
+/* ============================================================================
+   V2.4.1 — CORRECTIFS AUDIT CHECKER (A >= 9/10 & B >= 9/10)
+   ============================================================================ */
+
+/* A1/A4 : zéro blur résiduel sur les boutons du header + toast sous la barre */
+.top-bar .museum-select,
+.top-bar .icon-btn {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.toast {
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.app-shell:has(#view-bassin.is-active) ~ .toast {
+  top: calc(env(safe-area-inset-top, 0px) + 56px);
+}
+
+/* A3 : steppers +5 sur 1 ligne à 390 px (seul +5/+10 passe proprement sur 2 lignes) */
+.sheet .stepper-info {
+  flex: 1 1 118px;
+  min-width: 108px;
+}
+
+.sheet .step-val {
+  width: 42px;
+}
+
+/* A4 : ruban émotionnel 4s harmonisé water-glass mat (0 blur, tient sur 375 px) */
+.hinge-ribbon {
+  background: #FBFEFE !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(13, 69, 80, 0.16);
+  box-shadow: 0 8px 22px rgba(8, 36, 44, 0.12);
+}
+
+.hinge-dot-btn {
+  width: 32px;
+  height: 32px;
+}
+
+/* B1/B2 : jauge proportionnelle exacte (0 % / 20 % / 60 % / 100 %) */
+.aquarium-gauge-ticks {
+  display: block !important;
+  position: relative;
+  height: 15px;
+}
+
+.gauge-tick {
+  position: absolute;
+  top: 0;
+  line-height: 15px;
+}
+
+.gauge-tick.is-mid {
+  transform: translateX(-50%);
+}
+
+/* B1/B2 : zéro couture de matière au-dessus ET sous le tiroir + zéro blur derrière les chiffres */
+#view-bassin .aquarium3d-stage:not(.is-fullscreen) {
+  background: transparent !important;
+}
+
+#view-bassin .aquarium3d-stage:not(.is-fullscreen)::after {
+  height: 112px;
+  background: linear-gradient(
+    180deg,
+    rgba(217, 235, 240, 0) 0%,
+    rgba(217, 235, 240, 0.34) 44%,
+    rgba(217, 235, 240, 0.82) 78%,
+    rgba(217, 235, 240, 1) 100%
+  );
+}
+
+#view-bassin.is-night-water .aquarium3d-stage:not(.is-fullscreen)::after {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 62, 75, 0) 0%,
+    rgba(24, 62, 75, 0.44) 48%,
+    rgba(24, 62, 75, 0.88) 80%,
+    rgba(24, 62, 75, 1) 100%
+  );
+}
+
+#view-bassin .liquid-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(217, 235, 240, 0.84) 0%,
+    rgba(217, 235, 240, 0.97) 18%,
+    #D9EBF0 100%
+  ) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.58) !important;
+}
+
+#view-bassin.is-night-water .liquid-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 62, 75, 0.86) 0%,
+    rgba(24, 62, 75, 0.98) 20%,
+    #183E4B 100%
+  ) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: inset 0 1px 0 rgba(170, 224, 236, 0.22) !important;
+}
+
+/* Mode Nuit sans filter WebGL + contrastes WCAG AA */
+#view-bassin.is-night-water .aquarium3d-canvas {
+  filter: none !important;
+}
+
+#view-bassin.is-night-water .aquarium3d-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 20, 28, 0.26);
+  pointer-events: none;
+  z-index: 2;
+}
+
+#view-bassin.is-night-water .aquarium-gauge-track {
+  background: rgba(200, 236, 244, 0.22);
+}
+
+#view-bassin .aquarium-icon-btn.is-toggled {
+  background: #1B6C7D;
+  border-color: #9EEAF6;
+  color: #FFFFFF;
+}
+
+#view-bassin.is-night-water .aquarium-icon-btn.is-primary {
+  background: rgba(188, 232, 242, 0.24);
+  color: #F2FAFC;
+  border-color: rgba(188, 232, 242, 0.48);
+}
+
+#view-bassin.is-night-water .pond-dot {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.58);
+}
+
+#view-bassin.is-night-water .chart-svg .curve-real {
+  stroke: #55CBE0 !important;
+}
+
+.temp-pill.is-warn {
+  background: #9A5306;
+  color: #FFFFFF;
+}
+
+/* Lignes groupes Bassin : nom + compteur tabulaire aligné proprement */
+.aquarium-group-row-name {
+  flex: 1 1 auto;
+}
+
+.aquarium-group-row-metric {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* Pivot sûr Safari iOS pour la queue du poisson */
+.tab-btn.is-tab-anim .tab-icon-bassin .fish-tail {
+  transform-box: view-box;
+  transform-origin: 8px 12px;
+}
+
+/* Respect complet de prefers-reduced-transparency en fin de cascade */
+@media (prefers-reduced-transparency: reduce) {
+  .tab-bar,
+  #view-bassin .aquarium-pill,
+  #view-bassin .aquarium-icon-btn,
+  #view-bassin .liquid-drawer {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .tab-bar {
+    background: #EEF6F8 !important;
+  }
+  #view-bassin .aquarium-pill,
+  #view-bassin .aquarium-icon-btn {
+    background: #0B3644 !important;
+  }
+  #view-bassin .aquarium-icon-btn.is-primary {
+    background: #F2FAFC !important;
+  }
+  #view-bassin .liquid-drawer {
+    background: #D9EBF0 !important;
+  }
+  #view-bassin.is-night-water .liquid-drawer {
+    background: #183E4B !important;
+  }
+}

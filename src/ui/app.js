@@ -173,7 +173,7 @@ async function init() {
       window.location.reload();
     });
     navigator.serviceWorker
-      .register('./sw.js?v=2.3')
+      .register('./sw.js?v=2.4')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -220,7 +220,14 @@ function bindGlobalEvents() {
         const active = b.dataset.tab === state.activeTab;
         b.classList.toggle('is-active', active);
         b.setAttribute('aria-selected', String(active));
+        b.classList.remove('is-tab-anim');
       });
+      if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        void btn.offsetWidth;
+        btn.classList.add('is-tab-anim');
+        clearTimeout(btn._animTimer);
+        btn._animTimer = setTimeout(() => btn.classList.remove('is-tab-anim'), 360);
+      }
       Object.entries(els.views).forEach(([k, sec]) => {
         sec.classList.toggle('is-active', k === state.activeTab);
       });
@@ -320,6 +327,10 @@ function getFilteredGroups() {
   });
 }
 
+function formatAuditStatusLabel(status) {
+  return { CONFORME: 'Conforme', A_VERIFIER: 'À vérifier', ANOMALIE: 'Anomalie' }[status] || status;
+}
+
 function renderAuditWorkspaceHtml() {
   const results = state.auditResults;
   const resultsHtml = results
@@ -334,7 +345,7 @@ function renderAuditWorkspaceHtml() {
                 <span class="res-id">${escapeHtml(r.parsed.reservationId || `Page ${r.pageIndex}`)}</span>
                 <span class="group-time">${escapeHtml(r.parsed.documentType)}</span>
               </div>
-              <span class="badge ${badgeClass}">${escapeHtml(r.audit.status)}</span>
+              <span class="badge ${badgeClass}">${escapeHtml(formatAuditStatusLabel(r.audit.status))}</span>
             </div>
             <div class="group-meta-row">
               ${r.masterMatched ? '<span class="badge badge-primary">Croisé avec Master</span>' : '<span class="badge badge-neutral">Hors Master</span>'}
@@ -375,7 +386,7 @@ function renderAuditWorkspaceHtml() {
       <div class="file-drop-grid">
         <label class="file-btn">
           <span>Photo écran / papier</span>
-          <span class="file-btn-sub">Anti-moiré LCD + PP-OCR</span>
+          <span class="file-btn-sub">Anti-moiré · PP-OCR</span>
           <input type="file" id="inlineAuditPhotoInput" accept="image/*" capture="environment" />
         </label>
         <label class="file-btn">
@@ -2085,7 +2096,7 @@ function renderAuditBillingDrawer() {
                 <span class="res-id">${escapeHtml(r.parsed.reservationId || `Page ${r.pageIndex}`)}</span>
                 <span class="group-time">${escapeHtml(r.parsed.documentType)}</span>
               </div>
-              <span class="badge ${badgeClass}">${escapeHtml(r.audit.status)}</span>
+              <span class="badge ${badgeClass}">${escapeHtml(formatAuditStatusLabel(r.audit.status))}</span>
             </div>
             <div class="group-meta-row">
               ${r.masterMatched ? '<span class="badge badge-primary">Croisé avec Master</span>' : '<span class="badge badge-neutral">Hors Master</span>'}
@@ -2136,7 +2147,7 @@ function renderAuditBillingDrawer() {
         </label>
         <label class="file-btn">
           <span>Photo écran / papier</span>
-          <span class="file-btn-sub">Anti-moiré LCD + PP-OCR</span>
+          <span class="file-btn-sub">Anti-moiré · PP-OCR</span>
           <input type="file" id="auditPhotoInput" accept="image/*" capture="environment" />
         </label>
       </div>
