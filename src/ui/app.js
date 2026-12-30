@@ -38,7 +38,7 @@ import {
   formatFrenchDate
 } from './icons.js';
 import { EMOTION_PIGMENTS, getEmotionMeta, computeEmotionSynthesis } from '../viz/fluxEngine.js';
-import { renderBassinView, stopBassinAnimation } from './bassinView.js';
+import { renderBassinView, stopBassinAnimation, isBassinFullscreen, exitBassinFullscreen } from './bassinView.js';
 import { renderMiroirView, currentMinuteOfDay } from './miroirView.js';
 
 const state = {
@@ -173,7 +173,7 @@ async function init() {
       window.location.reload();
     });
     navigator.serviceWorker
-      .register('./sw.js?v=1.3.2')
+      .register('./sw.js?v=2.0')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -190,9 +190,11 @@ async function init() {
   bindGlobalEvents();
   renderAll();
 
-  // Refresh late-expected badges gently every 30s
+  // Refresh late-expected badges & live 3D Bassin gently every 30s
   setInterval(() => {
-    if (!document.hidden && !state.draft) renderComptoir();
+    if (document.hidden) return;
+    if (!state.draft && state.activeTab === 'comptoir') renderComptoir();
+    if (state.activeTab === 'bassin' && !state.pondSim.enabled) renderBassinPreview();
   }, 30_000);
 }
 
@@ -238,7 +240,8 @@ function bindGlobalEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!els.sheetOverlay.hidden) closeGroupSheet();
+      if (isBassinFullscreen()) exitBassinFullscreen();
+      else if (!els.sheetOverlay.hidden) closeGroupSheet();
       else if (!els.drawerOverlay.hidden) closeDrawer();
     }
   });
@@ -427,7 +430,7 @@ function renderComptoir() {
               </div>
               <div class="feed-card-links">
                 <button type="button" id="openImportMasterBtn" class="text-link-btn">Choisir photos déjà prises / coller texte</button>
-                ${state.groups.length === 0 ? `<button type="button" id="loadDemoBtn" class="text-link-btn">Journée démo</button>` : ''}
+                ${state.groups.length === 0 ? `<button type="button" data-load-demo class="text-link-btn">Journée démo</button>` : ''}
               </div>
             </div>
           `
@@ -544,7 +547,9 @@ function renderComptoir() {
 
   els.views.comptoir.querySelector('#newWalkinBtn')?.addEventListener('click', () => openWalkinSheet());
   els.views.comptoir.querySelector('#emptyWalkinBtn')?.addEventListener('click', () => openWalkinSheet());
-  els.views.comptoir.querySelector('#loadDemoBtn')?.addEventListener('click', loadDemoShift);
+  els.views.comptoir.querySelectorAll('[data-load-demo]').forEach((btn) => {
+    btn.addEventListener('click', loadDemoShift);
+  });
 
   els.views.comptoir.querySelectorAll('[data-filter]').forEach((chip) => {
     chip.addEventListener('click', () => {
@@ -681,7 +686,7 @@ function renderEmptyState(noGroupsAtAll) {
       <h2>Prêt pour le quart</h2>
       <p>Charge une journée démo fictive pour tester le comptoir dès maintenant, ou ouvre directement un groupe imprévu (client ==).</p>
       <div class="empty-actions">
-        <button type="button" id="loadDemoBtn" class="btn btn-primary btn-block">Charger journée démo fictive (5 groupes)</button>
+        <button type="button" data-load-demo class="btn btn-primary btn-block">Charger journée démo fictive (5 groupes)</button>
         <button type="button" id="emptyWalkinBtn" class="btn btn-secondary btn-block">+ Calculer un groupe imprévu (==)</button>
       </div>
     </div>
@@ -1511,7 +1516,21 @@ function refreshGalaxyCardOnly() {
   const deltaMaster = state.draft.expectedCount != null ? calc.totalPresent - state.draft.expectedCount : null;
   const temp = document.createElement('div');
   temp.innerHTML = renderGalaxyCard(calc, deltaMaster);
-  card.replaceWith(temp.firstElementChild);
+  const newCard = temp.firstElementChild;
+  card.replaceWith(newCard);
+  newCard.querySelectorAll('[data-cascade-bump]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cat = btn.dataset.cascadeBump;
+      const cur = getCurrentCalculation();
+      const next = ((state.manualOverrides[cat] ?? cur.gratuityDistribution[cat] ?? 0) + 1) % (cur.groupGratuities + 1);
+      state.manualOverrides = { [cat]: next };
+      renderGroupSheet();
+    });
+  });
+  newCard.querySelector('#resetCascadeBtn')?.addEventListener('click', () => {
+    state.manualOverrides = {};
+    renderGroupSheet();
+  });
 }
 
 async function finalizeGroup(targetStatus) {
@@ -1780,7 +1799,7 @@ function renderBilanDrawer() {
               ${
                 emo.count > 0
                   ? `<div class="bilan-list-box">
-                      <strong>Fluctuations émotionnelles (${emo.luminousPct} % lumineux / ${emo.tensePct} % tendu)</strong>
+                      <strong>Fluctuations émotionnelles (${emo.openPct} % lumineux / ${emo.heavyPct} % tendu)</strong>
                       <p style="margin:4px 0 0;font-size:13px;color:var(--color-text-secondary)">${escapeHtml(emo.summarySentences.join(' '))}</p>
                     </div>`
                   : ''

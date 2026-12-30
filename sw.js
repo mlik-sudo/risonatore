@@ -1,10 +1,9 @@
-const CACHE_NAME = 'risonatore-v1.3.3-livefix';
+const CACHE_NAME = 'risonatore-v2.0-aquarium3d';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/icon.svg',
-  './assets/bassin-stlaurent.jpg',
   './styles/risonatore.css',
   './rules/eplv-2025.json',
   './src/rules/index.js',
@@ -22,6 +21,15 @@ const CORE_ASSETS = [
   './src/viz/fluxEngine.js',
   './src/viz/pondCanvas.js',
   './src/viz/mirrorCanvas.js',
+  './src/bassin3d/bassin.mjs',
+  './src/bassin3d/eau.mjs',
+  './src/bassin3d/poissons.mjs',
+  './src/bassin3d/plantes.mjs',
+  './src/bassin3d/reserve.mjs',
+  './src/bassin3d/lib/three.module.min.js',
+  './src/bassin3d/lib/GLTFLoader.js',
+  './src/bassin3d/lib/BufferGeometryUtils.js',
+  './src/bassin3d/lib/SkeletonUtils.js',
   './src/ui/icons.js',
   './src/ui/bassinView.js',
   './src/ui/miroirView.js',
@@ -38,7 +46,13 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('risonatore-v') && k !== CACHE_NAME)
+            .map((k) => caches.delete(k))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -47,6 +61,8 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  // Let reserve.mjs manage its own dedicated 3D asset cache (risonatore-bassin-3) without duplicating 5 MB
+  if (url.pathname.includes('/src/bassin3d/decor/') || url.pathname.includes('/src/bassin3d/modeles/')) return;
 
   // Network-first so updates on GitHub Pages appear immediately on iPhone,
   // with seamless offline fallback to the local cache when offline.

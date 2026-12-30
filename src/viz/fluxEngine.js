@@ -40,6 +40,67 @@ export function getEmotionMeta(id) {
   return EMOTION_PIGMENTS.find((p) => p.id === id) || EMOTION_PIGMENTS[0];
 }
 
+export const ESPECES = Object.freeze({
+  saumon: { f: 'salmo-salar', nom: 'saumon atlantique' },
+  morue: { f: 'gadus-morhua', nom: 'morue franche' },
+  sebaste: { f: 'sebastes-norvegicus', nom: 'sébaste' },
+  omble: { f: 'salvelinus-alpinus', nom: 'omble chevalier' },
+  raie: { f: 'raja-clavata', nom: 'raie épineuse', robe: [1.05, 0.97, 0.84] },
+  bar: { f: 'dicentrarchus-labrax', nom: 'bar rayé' },
+  esturgeon: { f: 'huso-huso', nom: 'esturgeon noir', k: 1.45, robe: [1.0, 0.84, 0.6] },
+  harengs: { f: 'clupea-harengus', nom: 'banc de harengs', l: 0.17, vif: 1.35, robe: [1.8, 1.2, 0.74], argent: 0.5 },
+  maquereaux: { f: 'scomber-scombrus', nom: 'banc de maquereaux', l: 0.2, vif: 1.7 },
+  capelans: { f: 'shishamo', nom: 'banc de capelans', l: 0.135, vif: 1.5 },
+  sebastes: { f: 'sebastes-banc', nom: 'banc de sébastes', l: 0.125, vif: 1.0, robe: [0.92, 1.05, 0.92] }
+});
+
+const SPECIES_BY_GROUP_TYPE = Object.freeze({
+  GroupeScolaire: ['harengs', 'saumon'],
+  TourOperateur: ['sebastes', 'esturgeon', 'sebaste'],
+  Autres: ['maquereaux', 'morue'],
+  CDJ_HorsVille: ['capelans', 'omble'],
+  CDJ_Ville: ['raie', 'omble'],
+  BesoinsParticuliers: ['bar', 'esturgeon'],
+  Groupe_0_4_payant: ['capelans', 'omble']
+});
+
+/**
+ * Maps active pondState groups into the exact 3D Three.js Aquarium species records.
+ * Avoids duplicate schools simultaneously so every active group stays visually distinct.
+ */
+export function mapPondStateTo3D(pondState, shiftDateISO) {
+  const baseDayMs = new Date(`${shiftDateISO}T00:00:00`).getTime();
+  const usedSchools = new Set();
+  const list = [];
+
+  for (const g of pondState.active || []) {
+    const candidates = SPECIES_BY_GROUP_TYPE[g.groupType] || SPECIES_BY_GROUP_TYPE.Autres;
+    const schoolOpt = candidates.find((k) => Boolean(ESPECES[k]?.l));
+    const soloOpts = candidates.filter((k) => !ESPECES[k]?.l);
+    let esp = soloOpts[0] || 'morue';
+    if (schoolOpt && !usedSchools.has(schoolOpt) && g.count >= 8 && g.count <= 90) {
+      esp = schoolOpt;
+      usedSchools.add(schoolOpt);
+    }
+    list.push({
+      id: g.id,
+      nom: g.name || 'Groupe',
+      n: Math.max(1, Number(g.count || 15)),
+      esp,
+      encours: false,
+      entree: baseDayMs + (g.entryMin || 0) * 60000,
+      sortie: baseDayMs + (g.exitMin || (g.entryMin || 0) + 75) * 60000
+    });
+  }
+
+  // Discreet seabed code: 1 starfish = 50 visitors, 1 red anemone = 250 visitors
+  const total = Number(pondState.realVisitorsNow || 0);
+  const u = total > 0 ? Math.max(1, Math.round(total / 50)) : 0;
+  const a = Math.min(3, Math.floor(u / 5));
+  const e = Math.min(4, u % 5);
+  return { list, code: { a, e } };
+}
+
 export const ST_LAWRENCE_SPECIES = Object.freeze({
   GroupeScolaire: {
     id: 'hareng',
@@ -239,7 +300,8 @@ export function computeShiftLoadCurves(groups, museum, rules, simOptions = null)
 
       const isValidated = g.status === GROUP_STATUS.VISITE || g.status === GROUP_STATUS.FIN_DE_VISITE;
       if (isValidated) {
-        const realEntry = getGroupRealEntryMin(g) ?? schedMin;
+        const rawEntry = getGroupRealEntryMin(g) ?? schedMin;
+        const realEntry = rawEntry !== null && schedMin !== null ? Math.max(rawEntry, schedMin) : rawEntry;
         const realCount = Number(g.lastCalculation?.totalPresent ?? expCount);
         if (realEntry !== null && realCount > 0) {
           const realExit = computeGroupExitMin(g, realEntry, targetMuseum, rules);

@@ -4,24 +4,25 @@
  * ============================================================================ */
 
 :root {
-  --color-primary: #1F4E3D;
-  --color-primary-hover: #163B2E;
-  --color-primary-soft: #E7F0EC;
-  --color-secondary: #4D6B68;
-  --color-bg: #F4F1EA;
-  --color-surface: #FBF9F4;
-  --color-surface-muted: #EAE4D7;
-  --color-border: #DDD5C6;
-  --color-text: #1F2421;
-  --color-text-secondary: #525A55;
-  --color-text-on-primary: #FBF9F4;
+  --color-primary: #0D4550;
+  --color-primary-hover: #09353E;
+  --color-primary-soft: #DFEFF2;
+  --color-secondary: #2B6673;
+  --color-bg: #EBF3F5;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #DCE9EC;
+  --color-surface-subtle: #E2EEF1;
+  --color-border: #C9DCE1;
+  --color-text: #0C252C;
+  --color-text-secondary: #3E5D66;
+  --color-text-on-primary: #F5FBFC;
 
-  --status-ok: #26634B;
-  --status-ok-bg: #E6F2EC;
-  --status-warn: #9A5B13;
-  --status-warn-bg: #FBF0DE;
-  --status-alert: #9E3329;
-  --status-alert-bg: #FCEAE8;
+  --status-ok: #0F6B5C;
+  --status-ok-bg: #DFF4EF;
+  --status-warn: #A35A0F;
+  --status-warn-bg: #FDF0DC;
+  --status-alert: #A43028;
+  --status-alert-bg: #FCE9E7;
 
   --pond-fluid: #DCE6DF;
   --pond-active: #C8D5CE;
@@ -1919,21 +1920,22 @@ body {
 
 .fish-inspect-tag {
   position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  background: rgba(10, 32, 42, 0.86);
+  top: 0;
+  left: 0;
+  background: rgba(10, 32, 42, 0.88);
   color: #F4F8F9;
-  padding: 8px 14px;
-  border-radius: 14px;
-  font-size: 13px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  max-width: 90%;
+  max-width: 85%;
   text-align: center;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  z-index: 5;
+  border: 1px solid rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -2050,13 +2052,13 @@ body {
   display: none !important;
 }
 
-.filter-strip {
+#view-comptoir .filter-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 
-.filter-strip .chip {
+#view-comptoir .filter-strip .chip {
   padding: 6px 4px;
   font-size: 12px;
   text-align: center;
@@ -2064,4 +2066,214 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.chip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+
+/* ============================================================================
+   V2.0 — THÈME UNIFIÉ AQUARIUM SAINT-LAURENT + LIQUID GLASS & AQUARIUM 3D
+   ============================================================================ */
+.top-bar {
+  background: linear-gradient(135deg, #0B3C47 0%, #10505E 65%, #146070 100%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #F4FAFB !important;
+  box-shadow: 0 6px 20px rgba(8, 36, 44, 0.18);
+}
+
+.top-bar .brand-title {
+  color: #FFFFFF !important;
+}
+
+.top-bar .brand-sub {
+  color: rgba(226, 244, 248, 0.84) !important;
+}
+
+.top-bar .museum-select,
+.top-bar .icon-btn {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: #FFFFFF !important;
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.top-bar .museum-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  padding-right: 28px !important;
+}
+
+.top-bar .museum-select option {
+  color: #0C252C;
+  background: #FFFFFF;
+}
+
+.top-bar .icon-btn:active,
+.top-bar .museum-select:active {
+  transform: scale(0.96);
+  background-color: rgba(255, 255, 255, 0.22) !important;
+}
+
+.tab-bar {
+  background: rgba(235, 243, 245, 0.82) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  box-shadow: 0 -6px 24px rgba(11, 56, 68, 0.08);
+}
+
+.tab-btn {
+  color: #466670;
+  transition: color 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+.tab-btn.is-active {
+  color: #0D4550 !important;
+}
+
+.tab-btn:active {
+  transform: scale(0.93);
+}
+
+/* Liquid Glass subtle elevation on Bassin analytics drawer */
+.liquid-drawer {
+  position: relative;
+  z-index: 4;
+  margin-top: -18px !important;
+  border-radius: 22px !important;
+  background: rgba(247, 252, 253, 0.90) !important;
+  border: 1px solid rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: 0 -6px 24px rgba(11, 56, 68, 0.14), 0 4px 16px rgba(11, 56, 68, 0.06);
+}
+
+.liquid-card {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border: 1px solid rgba(201, 220, 225, 0.85) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* True 3D Three.js Aquarium Stage */
+.aquarium3d-stage {
+  position: relative;
+  width: 100%;
+  height: 410px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #0E4D5D 0%, #092F3B 100%);
+  box-shadow: 0 12px 32px rgba(8, 38, 48, 0.22);
+  transition: border-radius 280ms var(--ease-out);
+}
+
+@media (min-width: 720px) {
+  .aquarium3d-stage {
+    height: 500px;
+  }
+}
+
+.aquarium3d-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;
+}
+
+.aquarium3d-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(9, 44, 54, 0.82);
+  color: #E8F6F9;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 6;
+}
+
+.aquarium3d-loading[hidden] {
+  display: none !important;
+}
+
+.aquarium3d-loading-bar {
+  width: 180px;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+
+.aquarium3d-loading-bar > div {
+  height: 100%;
+  background: #6CD0DF;
+  border-radius: 99px;
+  transition: width 160ms linear;
+}
+
+/* Pure Meditative Fullscreen Mode (100% edge-to-edge aquarium) */
+.aquarium3d-stage.is-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  border-radius: 0 !important;
+  z-index: 95 !important;
+}
+
+.aquarium3d-stage.is-fullscreen #aquariumNormalBar {
+  display: none !important;
+}
+
+body.bassin-fullscreen-active {
+  overflow: hidden !important;
+}
+
+body.bassin-fullscreen-active .top-bar,
+body.bassin-fullscreen-active .tab-bar {
+  display: none !important;
+}
+
+.aquarium-fs-bar {
+  position: fixed;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 98;
+  transition: opacity 420ms var(--ease-out);
+}
+
+.aquarium-fs-bar[hidden] {
+  display: none !important;
+}
+
+.aquarium-fs-bar.is-faded {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pond-group-pill.is-selected {
+  border-color: #0D4550;
+  background: #DFEFF2;
+  color: #0D4550;
+}
+
+.sheet-footer-row {
+  display: grid !important;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  gap: 8px;
 }
