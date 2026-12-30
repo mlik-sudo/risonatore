@@ -4387,22 +4387,6 @@ body.bassin-fullscreen-active .tab-bar {
     0 4px 14px rgba(6, 28, 36, 0.20) !important;
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .tab-bar {
-    background: #F1F8FA !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-  }
-  .tab-bar .tab-btn > span {
-    background: transparent !important;
-    box-shadow: none !important;
-  }
-  .app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar {
-    background: #10323F !important;
-  }
-}
-
-
 /* ============================================================================
    V2.9 — BASSIN UNIQUEMENT : DÉGRADÉ CONTINU, VAGUES DISCRÈTES & AMBRE DOUX
    ============================================================================ */
@@ -4501,6 +4485,86 @@ body.bassin-fullscreen-active .tab-bar {
 #view-bassin .aquarium-group-row-count {
   margin-left: auto;
   padding-left: 8px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .tab-bar {
+    background: #F1F8FA !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .tab-bar .tab-btn > span {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar {
+    background: #10323F !important;
+  }
+}
+
+
+/* ============================================================================
+   V2.10 — « ACHALANDÉ » 1 LIGNE & AUDIT COMPLET DES TEXTES EN MODE SOMBRE
+   ============================================================================ */
+
+/* 1. Pastille « Achalandé » & « 221 personnes » toujours sur 1 seule ligne (même à 375 px) */
+#view-bassin .aquarium-big-count {
+  white-space: nowrap;
+  font-size: clamp(22px, 6vw, 26px);
+}
+
+#view-bassin .aquarium-time,
+#view-bassin .temp-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 2. Mode sombre Bassin : Simulation (verre sombre unifié + textes/valeurs en clair) & audit complet */
+#view-bassin.is-night-water .liquid-card {
+  background: rgba(16, 52, 66, 0.50) !important;
+  border: 1px solid rgba(172, 230, 244, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(200, 244, 252, 0.14) !important;
+  color: #EAF6F9 !important;
+}
+
+#view-bassin.is-night-water .stepper-row {
+  background: rgba(16, 52, 66, 0.56) !important;
+  border: 1px solid rgba(172, 230, 244, 0.26) !important;
+  box-shadow: inset 0 1px 0 rgba(200, 244, 252, 0.16) !important;
+  color: #F2FAFC !important;
+}
+
+#view-bassin.is-night-water .stepper-title {
+  color: #F4FBFC !important;
+}
+
+#view-bassin.is-night-water .stepper-hint {
+  color: rgba(214, 238, 244, 0.84) !important;
+}
+
+#view-bassin.is-night-water .slider-field {
+  color: #E2F4F8 !important;
+}
+
+#view-bassin.is-night-water .slider-field strong {
+  color: #FFFFFF !important;
+}
+
+#view-bassin.is-night-water .slider-field input[type="range"] {
+  accent-color: #6AD4E6;
+}
+
+#view-bassin.is-night-water .species-legend-item strong {
+  color: #FFFFFF !important;
+}
+
+#view-bassin.is-night-water .chart-legend line[stroke-dasharray] {
+  stroke: rgba(206, 238, 246, 0.68) !important;
+}
+
+#view-bassin.is-night-water .glass-orb-track {
+  background: linear-gradient(180deg, rgba(10, 34, 44, 0.85) 0%, rgba(18, 54, 68, 0.90) 100%);
+  border-color: rgba(172, 230, 244, 0.34);
 }
 
 @media (prefers-reduced-transparency: reduce) {

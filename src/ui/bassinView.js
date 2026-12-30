@@ -575,7 +575,7 @@ export function renderBassinView(container, state, handlers) {
 
   const displayTempLabel =
     pondState.temperature.tone === 'alert' || pondState.temperature.label === 'Surchauffe'
-      ? 'Beaucoup de monde'
+      ? 'Achalandé'
       : pondState.temperature.label;
 
   const tempPillClass =
