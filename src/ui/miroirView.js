@@ -18,7 +18,7 @@ const SHIFT_START_MIN = 9 * 60;
 const SHIFT_END_MIN = 17 * 60;
 
 function fmtMin(m) {
-  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+  return `${Math.floor(m / 60)}\u00A0h\u00A0${String(m % 60).padStart(2, '0')}`;
 }
 
 function formatMomentsPhrase(count) {
@@ -71,7 +71,7 @@ export function renderMiroirView(container, state, { onAddDrop, onDeleteLast, sh
           <h3 class="mirror-godets-title">Godets de pigments</h3>
           <p class="mirror-godets-sub">Tap court : léger · Maintenir : intense</p>
         </div>
-        <button type="button" id="toggleRetroTimeBtn" class="text-link-btn" style="font-size:12.5px">
+        <button type="button" id="toggleRetroTimeBtn" class="text-link-btn mirror-retro-btn" style="font-size:12.5px">
           ${state.mirrorShowRetroTime ? 'Fermer' : state.mirrorCustomMin !== null ? fmtMin(state.mirrorCustomMin) : 'Rattraper'}
         </button>
       </div>
@@ -239,10 +239,12 @@ function openMirrorGallery(drops, nowMin) {
   overlay.hidden = false;
   overlay.className = 'fullscreen-overlay is-gallery';
   overlay.innerHTML = `
-    <canvas id="galleryCanvas" width="1600" height="1000" class="gallery-canvas"></canvas>
-    <div class="fullscreen-hud">
-      <span>Toile du jour · 9 h – 17 h</span>
-      <button type="button" id="exitGalleryBtn" class="btn btn-secondary btn-sm">Fermer</button>
+    <div class="gallery-topbar">
+      <span class="gallery-title">Toile du jour · 9\u00A0h – 17\u00A0h</span>
+      <button type="button" id="exitGalleryBtn" class="btn btn-secondary btn-sm gallery-close-btn">Fermer</button>
+    </div>
+    <div class="gallery-stage">
+      <canvas id="galleryCanvas" width="1600" height="920" class="gallery-canvas"></canvas>
     </div>
   `;
   const c = overlay.querySelector('#galleryCanvas');

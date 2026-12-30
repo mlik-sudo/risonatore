@@ -1,10 +1,10 @@
 // ============================================================================
 // RISONATORE — Toile aquarelle sur papier coton (Miroir Émotionnel · 9 h – 17 h)
-// - Papier aquarelle blanc/ivoire grainé à froid, axe horaire 9 h – 17 h
-// - Vraies taches d'aquarelle : contours organiques irréguliers, bords humides
-//   (auréole de pigment), transparence & mélange optique (multiply) au croisement
+// - Bords 100 % doux et organiques (nuages aquarelle diffus, zéro facette / trait)
+// - Couleurs superposées toujours lumineuses (mélange optique doux, jamais noir)
+// - Taches compactes proches de leur heure ; répartition verticale si même moment
 // - Ne peint JAMAIS les heures à venir ni les heures sans note (papier blanc)
-// - Étalement doux d'une nouvelle trace en 1 seconde (1000 ms), puis 100 % fixe
+// - Étalement doux d'une nouvelle trace en 1 seconde (1000 ms), puis fixe
 // ============================================================================
 
 import { getEmotionMeta } from './fluxEngine.js';
@@ -14,14 +14,14 @@ const SHIFT_END_MIN = 17 * 60;  // 17 h 00 (1020)
 const SHIFT_SPAN_MIN = SHIFT_END_MIN - SHIFT_START_MIN; // 480
 
 export const WATERCOLOR_PALETTE = Object.freeze({
-  serenite: { color: '#5A96AE', label: 'Sérénité', yBand: 0.36 },
-  fluidite: { color: '#6DA17D', label: 'Fluidité', yBand: 0.28 },
-  chaleur: { color: '#DF9C3B', label: 'Chaleur', yBand: 0.62 },
-  fierte: { color: '#DD6D62', label: 'Fierté', yBand: 0.42 },
-  fatigue: { color: '#4A5778', label: 'Fatigue', yBand: 0.68 },
-  stress: { color: '#C46824', label: 'Stress', yBand: 0.48 },
-  frustration: { color: '#6F3151', label: 'Frustration', yBand: 0.60 },
-  colere: { color: '#CE3B27', label: 'Colère', yBand: 0.38 }
+  serenite: { color: '#5FA0BA', label: 'Sérénité', yBand: 0.34 },
+  fluidite: { color: '#6FAD84', label: 'Fluidité', yBand: 0.26 },
+  chaleur: { color: '#E8A63C', label: 'Chaleur', yBand: 0.58 },
+  fierte: { color: '#E5786C', label: 'Fierté', yBand: 0.42 },
+  fatigue: { color: '#6276A1', label: 'Fatigue', yBand: 0.68 },
+  stress: { color: '#D4792B', label: 'Stress', yBand: 0.50 },
+  frustration: { color: '#974B76', label: 'Frustration', yBand: 0.64 },
+  colere: { color: '#DF4E38', label: 'Colère', yBand: 0.38 }
 });
 
 const paperCache = new Map();
@@ -57,17 +57,25 @@ function hexToRgb(hex) {
   };
 }
 
+function liftRgb(rgb, amount) {
+  return {
+    r: Math.round(rgb.r + (255 - rgb.r) * amount),
+    g: Math.round(rgb.g + (255 - rgb.g) * amount),
+    b: Math.round(rgb.b + (255 - rgb.b) * amount)
+  };
+}
+
 function fmtHourMin(min) {
   const h = Math.floor(min / 60);
   const m = min % 60;
-  return `${h} h ${String(m).padStart(2, '0')}`;
+  return `${h}\u00A0h\u00A0${String(m).padStart(2, '0')}`;
 }
 
 function getLayoutMetrics(w, h) {
-  const padL = Math.round(w * 0.055);
-  const padR = Math.round(w * 0.055);
-  const padT = Math.round(h * 0.075);
-  const padB = Math.round(h * 0.145);
+  const padL = Math.round(w * 0.058);
+  const padR = Math.round(w * 0.058);
+  const padT = Math.round(h * 0.07);
+  const padB = Math.round(h * 0.16);
   const innerW = w - padL - padR;
   const innerH = h - padT - padB;
   return { padL, padR, padT, padB, innerW, innerH, axisY: h - padB };
@@ -91,49 +99,36 @@ function getPaperSurface(w, h) {
   off.height = h;
   const ctx = off.getContext('2d');
 
-  // Crisp bright warm-white cold-press paper base
-  ctx.fillStyle = '#FCFBF7';
+  // Bright warm-white cold-press cotton paper
+  ctx.fillStyle = '#FCFBF8';
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle organic paper warmth toward outer border
+  // Subtle soft vignette toward outer edges
   const vg = ctx.createRadialGradient(
     w * 0.5,
     h * 0.44,
-    Math.min(w, h) * 0.18,
+    Math.min(w, h) * 0.22,
     w * 0.5,
     h * 0.5,
-    Math.max(w, h) * 0.72
+    Math.max(w, h) * 0.74
   );
-  vg.addColorStop(0, 'rgba(255, 255, 252, 0.35)');
-  vg.addColorStop(1, 'rgba(222, 214, 198, 0.20)');
+  vg.addColorStop(0, 'rgba(255, 255, 253, 0.35)');
+  vg.addColorStop(1, 'rgba(226, 219, 206, 0.18)');
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, w, h);
 
-  // Fine cold-press cotton grain tooth (multi-scale soft fibers)
+  // Delicate cold-press paper tooth (multi-scale soft mineral grain)
   const rng = mulberry32(20261230);
-  const grainCount = Math.min(4800, Math.round((w * h) / 170));
+  const grainCount = Math.min(4600, Math.round((w * h) / 175));
   for (let i = 0; i < grainCount; i++) {
     const x = rng() * w;
     const y = rng() * h;
-    const s = 0.7 + rng() * 1.9;
-    const warm = rng() > 0.45;
+    const s = 0.7 + rng() * 1.8;
+    const warm = rng() > 0.46;
     ctx.fillStyle = warm
-      ? `rgba(168, 156, 136, ${(0.022 + rng() * 0.028).toFixed(3)})`
-      : `rgba(255, 255, 255, ${(0.20 + rng() * 0.22).toFixed(3)})`;
-    ctx.fillRect(x, y, s * 1.2, s * 0.85);
-  }
-
-  // Very subtle horizontal cotton weave streaks
-  ctx.strokeStyle = 'rgba(176, 166, 148, 0.035)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 42; i++) {
-    const y = rng() * h;
-    const x0 = rng() * w * 0.5;
-    const len = w * (0.15 + rng() * 0.45);
-    ctx.beginPath();
-    ctx.moveTo(x0, y);
-    ctx.lineTo(x0 + len, y + (rng() - 0.5) * 3);
-    ctx.stroke();
+      ? `rgba(170, 158, 140, ${(0.018 + rng() * 0.024).toFixed(3)})`
+      : `rgba(255, 255, 255, ${(0.18 + rng() * 0.22).toFixed(3)})`;
+    ctx.fillRect(x, y, s * 1.15, s * 0.85);
   }
 
   paperCache.set(key, off);
@@ -142,35 +137,35 @@ function getPaperSurface(w, h) {
 
 /**
  * Draws the subtle 9 h – 17 h paper axis & faint vertical guides.
+ * Guarantees "10 h 59" is always rendered cleanly on 1 single line without clipping.
  */
 function drawTimelineGuides(ctx, w, h, nowMin) {
   const m = getLayoutMetrics(w, h);
   const ticks = [9, 11, 13, 15, 17];
 
   ctx.save();
-  // Faint vertical hour guides on the paper
-  ctx.strokeStyle = 'rgba(92, 110, 118, 0.09)';
-  ctx.lineWidth = Math.max(1, w / 960);
+  // Faint vertical hour guides
+  ctx.strokeStyle = 'rgba(92, 110, 118, 0.085)';
+  ctx.lineWidth = Math.max(1, w / 980);
   for (const hr of ticks) {
     const x = Math.round(xForMinute(hr * 60, m)) + 0.5;
     ctx.beginPath();
-    ctx.moveTo(x, m.padT * 0.7);
+    ctx.moveTo(x, m.padT * 0.65);
     ctx.lineTo(x, m.axisY);
     ctx.stroke();
   }
 
-  // Crisp delicate bottom baseline
-  ctx.strokeStyle = 'rgba(84, 102, 110, 0.26)';
-  ctx.lineWidth = Math.max(1, w / 860);
+  // Crisp delicate baseline
+  ctx.strokeStyle = 'rgba(84, 102, 110, 0.24)';
+  ctx.lineWidth = Math.max(1, w / 880);
   ctx.beginPath();
   ctx.moveTo(m.padL, m.axisY + 0.5);
   ctx.lineTo(w - m.padR, m.axisY + 0.5);
   ctx.stroke();
 
-  // Hour tick labels (9 h, 11 h, 13 h, 15 h, 17 h)
-  const fontSize = Math.round(Math.max(11, h * 0.036));
+  const fontSize = Math.round(Math.max(12, h * 0.04));
   ctx.font = `500 ${fontSize}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
-  ctx.fillStyle = '#4B636B';
+  ctx.fillStyle = '#4A626A';
   ctx.textBaseline = 'top';
 
   for (const hr of ticks) {
@@ -181,12 +176,13 @@ function drawTimelineGuides(ctx, w, h, nowMin) {
     ctx.stroke();
 
     ctx.textAlign = hr === 9 ? 'left' : hr === 17 ? 'right' : 'center';
-    ctx.fillText(`${hr} h`, x, m.axisY + Math.round(h * 0.026));
+    ctx.fillText(`${hr}\u00A0h`, x, m.axisY + Math.round(h * 0.028));
   }
 
-  // Discreet current time tick when inside 9 h – 17 h
+  // Current time marker ("10 h 59") cleanly on 1 line above the baseline
   if (Number.isFinite(nowMin) && nowMin >= SHIFT_START_MIN && nowMin <= SHIFT_END_MIN) {
     const nx = xForMinute(nowMin, m);
+    const label = fmtHourMin(nowMin);
     ctx.strokeStyle = '#33535E';
     ctx.lineWidth = Math.max(1.4, w / 680);
     ctx.beginPath();
@@ -194,190 +190,245 @@ function drawTimelineGuides(ctx, w, h, nowMin) {
     ctx.lineTo(nx, m.axisY + Math.round(h * 0.012));
     ctx.stroke();
 
-    ctx.font = `600 ${Math.round(fontSize * 0.92)}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
-    ctx.fillStyle = '#2F4D57';
-    ctx.textAlign = nx < m.padL + 50 ? 'left' : nx > w - m.padR - 50 ? 'right' : 'center';
+    ctx.font = `600 ${Math.round(fontSize * 0.94)}px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif`;
+    const tw = ctx.measureText(label).width;
+    const minX = m.padL + tw * 0.5;
+    const maxX = w - m.padR - tw * 0.5;
+    const safeX = Math.max(minX, Math.min(maxX, nx));
+
+    ctx.fillStyle = '#2B4A54';
+    ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(fmtHourMin(nowMin), nx, m.axisY - Math.round(h * 0.022));
+    ctx.fillText(label, safeX, m.axisY - Math.round(h * 0.024));
   }
   ctx.restore();
 }
 
 /**
- * Generates an irregular organic watercolor blob polygon via multi-harmonic + recursive edge displacement.
+ * Distributes stains vertically whenever multiple notes fall at or near the same moment (±20 min),
+ * so simultaneous emotions spread harmoniously in height instead of piling into a single dark blob.
  */
-function buildOrganicWatercolorPath(cx, cy, rx, ry, angle, rng) {
-  const basePts = 14;
-  let pts = [];
-  const p1 = rng() * Math.PI * 2;
-  const p2 = rng() * Math.PI * 2;
-  const p3 = rng() * Math.PI * 2;
+function assignVerticalPositions(drops) {
+  const map = new Map();
+  if (!drops.length) return map;
 
-  for (let i = 0; i < basePts; i++) {
-    const a = (i / basePts) * Math.PI * 2;
-    const harmonic =
-      1 +
-      Math.sin(a * 2 + p1) * 0.16 +
-      Math.cos(a * 3 + p2) * 0.12 +
-      Math.sin(a * 5 + p3) * 0.07 +
-      (rng() - 0.5) * 0.22;
-    pts.push({
-      x: Math.cos(a) * rx * harmonic,
-      y: Math.sin(a) * ry * harmonic
-    });
-  }
+  const byTime = [...drops].sort((a, b) => a.minuteOfDay - b.minuteOfDay || (a.tsMs || 0) - (b.tsMs || 0));
+  const clusters = [];
+  let cur = [byTime[0]];
 
-  // 2 passes of recursive midpoint displacement for authentic hand-painted ragged watercolor edges
-  for (let pass = 0; pass < 2; pass++) {
-    const next = [];
-    const jitterScale = pass === 0 ? 0.20 : 0.11;
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i];
-      const b = pts[(i + 1) % pts.length];
-      next.push(a);
-      const mx = (a.x + b.x) * 0.5;
-      const my = (a.y + b.y) * 0.5;
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len;
-      const ny = dx / len;
-      const offset = (rng() - 0.48) * len * jitterScale;
-      next.push({ x: mx + nx * offset, y: my + ny * offset });
+  for (let i = 1; i < byTime.length; i++) {
+    const prev = cur[cur.length - 1];
+    if (Math.abs(byTime[i].minuteOfDay - prev.minuteOfDay) <= 22) {
+      cur.push(byTime[i]);
+    } else {
+      clusters.push(cur);
+      cur = [byTime[i]];
     }
-    pts = next;
+  }
+  clusters.push(cur);
+
+  for (const cluster of clusters) {
+    const k = cluster.length;
+    if (k === 1) {
+      const d = cluster[0];
+      const pal = WATERCOLOR_PALETTE[d.emotionId];
+      map.set(d.id, pal ? pal.yBand : 0.48);
+    } else {
+      // Spread evenly from upper paper (0.19) to lower paper (0.79)
+      const top = k === 2 ? 0.30 : 0.19;
+      const bot = k === 2 ? 0.68 : 0.79;
+      cluster.forEach((d, i) => {
+        const frac = i / (k - 1);
+        map.set(d.id, top + frac * (bot - top));
+      });
+    }
   }
 
-  const cosA = Math.cos(angle);
-  const sinA = Math.sin(angle);
-  return pts.map((p) => ({
-    x: cx + p.x * cosA - p.y * sinA,
-    y: cy + p.x * sinA + p.y * cosA
-  }));
+  return map;
 }
 
-function traceSmoothClosedPath(ctx, pts) {
-  if (!pts.length) return;
+/**
+ * Generates a smooth, continuously undulating organic watercolor contour (32 polar samples
+ * synthesized from low-frequency harmonics — zero corners, zero facets, zero straight lines).
+ */
+function buildOrganicContour(rx, ry, rng) {
+  const N = 32;
+  const p2 = rng() * Math.PI * 2;
+  const p3 = rng() * Math.PI * 2;
+  const p4 = rng() * Math.PI * 2;
+  const p5 = rng() * Math.PI * 2;
+  const a2 = 0.10 + rng() * 0.10;
+  const a3 = 0.07 + rng() * 0.08;
+  const a4 = 0.04 + rng() * 0.05;
+  const a5 = 0.02 + rng() * 0.03;
+
+  const pts = [];
+  for (let i = 0; i < N; i++) {
+    const theta = (i / N) * Math.PI * 2;
+    const mod =
+      1 +
+      a2 * Math.sin(2 * theta + p2) +
+      a3 * Math.cos(3 * theta + p3) +
+      a4 * Math.sin(4 * theta + p4) +
+      a5 * Math.cos(5 * theta + p5);
+    pts.push({
+      x: Math.cos(theta) * rx * mod,
+      y: Math.sin(theta) * ry * mod
+    });
+  }
+  return pts;
+}
+
+/**
+ * Traces a C1-continuous closed midpoint quadratic Bezier spline through the organic contour.
+ * Mathematically eliminates straight segments and polygon facets at every zoom level.
+ */
+function traceSmoothClosedPath(ctx, pts, cx, cy, scale, rot) {
+  const cos = Math.cos(rot);
+  const sin = Math.sin(rot);
   const n = pts.length;
-  const firstMidX = (pts[n - 1].x + pts[0].x) * 0.5;
-  const firstMidY = (pts[n - 1].y + pts[0].y) * 0.5;
+  const tx = (p) => cx + (p.x * cos - p.y * sin) * scale;
+  const ty = (p) => cy + (p.x * sin + p.y * cos) * scale;
+
+  const last = pts[n - 1];
+  const first = pts[0];
+  const startX = (tx(last) + tx(first)) * 0.5;
+  const startY = (ty(last) + ty(first)) * 0.5;
+
   ctx.beginPath();
-  ctx.moveTo(firstMidX, firstMidY);
+  ctx.moveTo(startX, startY);
   for (let i = 0; i < n; i++) {
-    const curr = pts[i];
+    const cur = pts[i];
     const next = pts[(i + 1) % n];
-    const mx = (curr.x + next.x) * 0.5;
-    const my = (curr.y + next.y) * 0.5;
-    ctx.quadraticCurveTo(curr.x, curr.y, mx, my);
+    const cpx = tx(cur);
+    const cpy = ty(cur);
+    const midX = (cpx + tx(next)) * 0.5;
+    const midY = (cpy + ty(next)) * 0.5;
+    ctx.quadraticCurveTo(cpx, cpy, midX, midY);
   }
   ctx.closePath();
 }
 
 /**
- * Draws a single realistic translucent watercolor stain at the drop's timestamp.
- * Uses multiply compositing so overlapping stains genuinely mix colors.
- * `progress` (0..1) drives the gentle 1-second spreading animation for newly added drops.
+ * Fills one organic watercolor wash layer with concentric feathered water-on-paper edge shells
+ * and a soft capillary radial gradient (airy luminous center, delicate pigment rim, zero hard edge).
  */
-function drawWatercolorStain(ctx, drop, idx, w, h, progress = 1) {
+function fillWatercolorWashLayer(ctx, pts, cx, cy, rx, ry, rot, rgb, innerRgb, alpha) {
+  // Concentric feathered outer bleed shells (soft water diffusion into cotton fibers on 100% of browsers)
+  const featherShells = [
+    { scale: 1.24, a: 0.08 },
+    { scale: 1.17, a: 0.12 },
+    { scale: 1.11, a: 0.16 },
+    { scale: 1.06, a: 0.21 },
+    { scale: 1.02, a: 0.26 }
+  ];
+  for (const sh of featherShells) {
+    traceSmoothClosedPath(ctx, pts, cx, cy, sh.scale, rot);
+    ctx.fillStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},${(alpha * sh.a).toFixed(4)})`;
+    ctx.fill();
+  }
+
+  // Main continuous translucent watercolor pool (gentle capillary edge bloom, zero circular puffs)
+  traceSmoothClosedPath(ctx, pts, cx, cy, 1.0, rot);
+  const rMax = Math.max(rx, ry) * 1.18;
+  const grad = ctx.createRadialGradient(
+    cx - rx * 0.12,
+    cy - ry * 0.10,
+    rMax * 0.06,
+    cx,
+    cy,
+    rMax
+  );
+  grad.addColorStop(0, `rgba(${innerRgb.r},${innerRgb.g},${innerRgb.b},${(alpha * 0.56).toFixed(4)})`);
+  grad.addColorStop(0.55, `rgba(${rgb.r},${rgb.g},${rgb.b},${(alpha * 0.72).toFixed(4)})`);
+  grad.addColorStop(0.84, `rgba(${rgb.r},${rgb.g},${rgb.b},${(alpha * 0.92).toFixed(4)})`);
+  grad.addColorStop(1, `rgba(${rgb.r},${rgb.g},${rgb.b},${(alpha * 0.38).toFixed(4)})`);
+  ctx.fillStyle = grad;
+  ctx.fill();
+}
+
+/**
+ * Draws a single luminous, compact watercolor stain with soft organic water-on-paper edges.
+ * - Continuous C1 spline washes with feathered bleed (zero polygon facets, zero straight lines, zero cotton puffs).
+ * - Two-pass luminous blending: translucent source-over + lifted soft multiply so overlaps NEVER turn black.
+ */
+function drawWatercolorStain(ctx, drop, idx, w, h, assignedYFrac, progress = 1) {
   const m = getLayoutMetrics(w, h);
   const pal = WATERCOLOR_PALETTE[drop.emotionId] || {
     color: getEmotionMeta(drop.emotionId).color,
     yBand: 0.48
   };
-  const { r, g, b } = hexToRgb(pal.color);
-  const intensity = Math.max(1, Math.min(3, Number(drop.intensity || 1)));
-  const isIntense = intensity >= 2;
+  const baseRgb = hexToRgb(pal.color);
+  // Lifted luminous pigment for translucent watercolor glow
+  const softRgb = liftRgb(baseRgb, 0.12);
+  const airyRgb = liftRgb(baseRgb, 0.28);
+  // Extra-lifted jewel pigment for multiply glaze so even 6 stacked layers stay luminous and NEVER black
+  const mixRgb = liftRgb(baseRgb, 0.36);
 
+  const intensity = Math.max(1, Math.min(3, Number(drop.intensity || 1)));
   const seed = (hashString(drop.id) ^ ((drop.minuteOfDay * 2654435761) >>> 0) ^ ((idx + 1) * 977)) >>> 0;
   const rng = mulberry32(seed);
 
-  // Horizontal anchor strictly at drop.minuteOfDay (never bleeds into unnoted hours)
+  // Tight horizontal anchor right at the note's exact hour
   const rawX = xForMinute(drop.minuteOfDay, m);
-  const cx = Math.max(m.padL + w * 0.04, Math.min(w - m.padR - w * 0.04, rawX + (rng() - 0.5) * w * 0.016));
-  const cy = m.padT + m.innerH * Math.max(0.16, Math.min(0.84, pal.yBand + (rng() - 0.5) * 0.28));
+  const cx = Math.max(m.padL + w * 0.032, Math.min(w - m.padR - w * 0.032, rawX + (rng() - 0.5) * w * 0.010));
+  const yFrac = Math.max(0.16, Math.min(0.82, assignedYFrac + (rng() - 0.5) * 0.045));
+  const cy = m.padT + m.innerH * yFrac;
 
-  // Ease-out expansion over 1 second (from concentrated wet drop -> settled translucent wash)
-  const p = Math.max(0.05, Math.min(1, progress));
+  // Gentle 1-second organic spread (easeOutCubic)
+  const p = Math.max(0.06, Math.min(1, progress));
   const eased = 1 - Math.pow(1 - p, 3);
-  const spreadScale = 0.22 + 0.78 * eased;
+  const spread = 0.24 + 0.76 * eased;
 
-  // Light tap = delicate, compact; Intense hold = wider, deeper multi-glaze bloom
+  // Compact horizontal watercolor wash closely hugging its timestamp
   const baseUnit = Math.min(w, h);
-  const baseRx = baseUnit * (intensity === 1 ? 0.125 : intensity === 2 ? 0.175 : 0.215) * spreadScale;
-  const baseRy = baseUnit * (intensity === 1 ? 0.078 : intensity === 2 ? 0.112 : 0.138) * spreadScale;
+  const baseRx = baseUnit * (intensity === 1 ? 0.068 : intensity === 2 ? 0.090 : 0.110) * spread;
+  const baseRy = baseUnit * (intensity === 1 ? 0.048 : intensity === 2 ? 0.064 : 0.078) * spread;
   const baseAngle = (rng() - 0.5) * 0.42;
 
+  // Build 3 independent smooth organic contours (primary pool, wet bleed veil, capillary glaze)
+  const contourA = buildOrganicContour(baseRx, baseRy, rng);
+  const contourB = buildOrganicContour(baseRx * 0.92, baseRy * 0.86, rng);
+  const contourC = buildOrganicContour(baseRx * 0.84, baseRy * 0.78, rng);
+
+  const offBx = (rng() - 0.5) * baseRx * 0.34;
+  const offBy = (rng() - 0.5) * baseRy * 0.30;
+  const rotB = baseAngle + (rng() - 0.5) * 0.38;
+
+  const offCx = (rng() - 0.5) * baseRx * 0.28;
+  const offCy = (rng() - 0.5) * baseRy * 0.26;
+  const rotC = baseAngle + (rng() - 0.5) * 0.46;
+
   ctx.save();
-  // Clip softly inside the paper bounds above the timeline axis
+  // Clip cleanly above the 9 h – 17 h baseline
   ctx.beginPath();
-  ctx.rect(m.padL * 0.55, m.padT * 0.4, w - m.padL * 1.1, m.axisY - m.padT * 0.4 - 2);
+  ctx.rect(m.padL * 0.4, m.padT * 0.25, w - m.padL * 0.8, m.axisY - m.padT * 0.25 - 3);
   ctx.clip();
 
-  // Authentic optical pigment mixing where stains cross
+  // Pass 1: Primary translucent watercolor wash (source-over keeps stacked overlaps glowing & vibrant)
+  ctx.globalCompositeOperation = 'source-over';
+  const alphaA = (intensity === 1 ? 0.24 : intensity === 2 ? 0.32 : 0.40) * (1.14 - 0.14 * eased);
+  fillWatercolorWashLayer(ctx, contourA, cx, cy, baseRx, baseRy, baseAngle, softRgb, airyRgb, alphaA);
+
+  // Pass 2: Secondary slightly shifted wet-on-wet organic veil (natural hand-painted irregularity)
+  const alphaB = (intensity === 1 ? 0.16 : intensity === 2 ? 0.22 : 0.28) * (1.12 - 0.12 * eased);
+  fillWatercolorWashLayer(ctx, contourB, cx + offBx, cy + offBy, baseRx * 0.92, baseRy * 0.86, rotB, softRgb, airyRgb, alphaB);
+
+  // Pass 3: Gentle lifted optical pigment glaze where stains cross (transparent color mixing, NEVER black)
   ctx.globalCompositeOperation = 'multiply';
+  const alphaC = (intensity === 1 ? 0.15 : intensity === 2 ? 0.21 : 0.27) * (1.12 - 0.12 * eased);
+  fillWatercolorWashLayer(ctx, contourC, cx + offCx, cy + offCy, baseRx * 0.84, baseRy * 0.78, rotC, mixRgb, liftRgb(baseRgb, 0.46), alphaC);
 
-  const glazeCount = intensity === 1 ? 5 : intensity === 2 ? 7 : 9;
-  const baseAlpha = (intensity === 1 ? 0.088 : intensity === 2 ? 0.118 : 0.145) * (1.18 - 0.18 * eased);
-
-  for (let l = 0; l < glazeCount; l++) {
-    const ox = (rng() - 0.5) * baseRx * 0.52;
-    const oy = (rng() - 0.5) * baseRy * 0.52;
-    const rx = baseRx * (0.64 + rng() * 0.56);
-    const ry = baseRy * (0.58 + rng() * 0.58);
-    const ang = baseAngle + (rng() - 0.5) * 0.48;
-    const pts = buildOrganicWatercolorPath(cx + ox, cy + oy, rx, ry, ang, rng);
-
-    const maxR = Math.max(rx, ry) * 1.24;
-    const grad = ctx.createRadialGradient(cx + ox, cy + oy, maxR * 0.08, cx + ox, cy + oy, maxR);
-    const layerA = baseAlpha * (0.76 + rng() * 0.42);
-    // Classic watercolor capillary edge: slightly luminous interior, pigment pooling at wet rim
-    grad.addColorStop(0, `rgba(${r},${g},${b},${(layerA * 0.72).toFixed(3)})`);
-    grad.addColorStop(0.64, `rgba(${r},${g},${b},${(layerA * 0.92).toFixed(3)})`);
-    grad.addColorStop(0.88, `rgba(${r},${g},${b},${(layerA * 1.42).toFixed(3)})`);
-    grad.addColorStop(1, `rgba(${r},${g},${b},${(layerA * 0.25).toFixed(3)})`);
-
-    traceSmoothClosedPath(ctx, pts);
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    // Subtle capillary pigment rim line on key glazes (hand-painted watercolor cauliflower edge)
-    if (l === 1 || l === glazeCount - 1) {
-      ctx.strokeStyle = `rgba(${r},${g},${b},${(layerA * 0.92).toFixed(3)})`;
-      ctx.lineWidth = Math.max(0.9, baseUnit * 0.0022);
-      ctx.stroke();
-    }
-  }
-
-  // Delicate horizontal wet-brush fiber wisps for tactile painterly character
-  const wispCount = isIntense ? 6 : 3;
-  ctx.lineCap = 'round';
-  for (let s = 0; s < wispCount; s++) {
-    const wy = cy + (rng() - 0.5) * baseRy * 1.15;
-    const wLen = baseRx * (0.75 + rng() * 0.85);
-    const sx = cx - wLen * 0.5 + (rng() - 0.5) * baseRx * 0.35;
-    const ex = sx + wLen;
-    const ctrlY = wy + (rng() - 0.5) * baseRy * 0.45;
-    ctx.strokeStyle = `rgba(${r},${g},${b},${(baseAlpha * (0.65 + rng() * 0.55)).toFixed(3)})`;
-    ctx.lineWidth = Math.max(1.1, baseUnit * (0.003 + rng() * 0.007));
-    ctx.beginPath();
-    ctx.moveTo(sx, wy);
-    ctx.quadraticCurveTo((sx + ex) * 0.5, ctrlY, ex, wy + (rng() - 0.5) * baseRy * 0.25);
-    ctx.stroke();
-  }
-
-  // Tiny soft pigment granulation droplets near the wet perimeter
-  const speckCount = isIntense ? 9 : 4;
-  for (let k = 0; k < speckCount; k++) {
-    const a = rng() * Math.PI * 2;
-    const d = 0.55 + rng() * 0.62;
-    const px = cx + Math.cos(a) * baseRx * d;
-    const py = cy + Math.sin(a) * baseRy * d;
-    const pr = Math.max(0.8, baseUnit * (0.002 + rng() * 0.0045));
-    ctx.fillStyle = `rgba(${r},${g},${b},${(baseAlpha * (0.85 + rng() * 0.65)).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.arc(px, py, pr, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // Pass 4: Whisper-soft central cotton paper glow so overlapping centers stay airy and luminous
+  ctx.globalCompositeOperation = 'screen';
+  const glowR = Math.max(baseRx, baseRy) * 0.72;
+  const glowGrad = ctx.createRadialGradient(cx, cy, glowR * 0.05, cx, cy, glowR);
+  glowGrad.addColorStop(0, 'rgba(255, 253, 248, 0.13)');
+  glowGrad.addColorStop(1, 'rgba(255, 253, 248, 0)');
+  ctx.fillStyle = glowGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.restore();
 }
@@ -411,13 +462,16 @@ export function renderWatercolorArtwork(
     ? [...drops].sort((a, b) => (a.tsMs || 0) - (b.tsMs || 0))
     : [];
 
+  const yPosMap = assignVerticalPositions(list);
   const paper = getPaperSurface(w, h);
+
   const drawStaticScene = (targetCtx, items) => {
     targetCtx.clearRect(0, 0, w, h);
     targetCtx.drawImage(paper, 0, 0);
     drawTimelineGuides(targetCtx, w, h, nowMin);
     items.forEach((drop, idx) => {
-      drawWatercolorStain(targetCtx, drop, idx, w, h, 1);
+      const yFrac = yPosMap.get(drop.id) ?? 0.48;
+      drawWatercolorStain(targetCtx, drop, idx, w, h, yFrac, 1);
     });
   };
 
@@ -435,9 +489,10 @@ export function renderWatercolorArtwork(
     return;
   }
 
-  // Cache static backdrop (paper + guides + all previous drops) once for silky 60fps 1-second bloom
+  // Cache static backdrop (paper + guides + all previous drops) once for silky 60fps 1-second spread
   const baseDrops = list.filter((_, i) => i !== animIndex);
   const animDrop = list[animIndex];
+  const animYFrac = yPosMap.get(animDrop.id) ?? 0.48;
   const off = document.createElement('canvas');
   off.width = w;
   off.height = h;
@@ -450,7 +505,7 @@ export function renderWatercolorArtwork(
     const t = Math.min(1, (now - startMs) / DURATION_MS);
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(off, 0, 0);
-    drawWatercolorStain(ctx, animDrop, animIndex, w, h, t);
+    drawWatercolorStain(ctx, animDrop, animIndex, w, h, animYFrac, t);
     if (t < 1) {
       activeAnimRaf = requestAnimationFrame(tick);
     } else {
@@ -462,12 +517,12 @@ export function renderWatercolorArtwork(
 }
 
 /**
- * Exports a high-resolution 1600×1000 PNG data URL of the current watercolor canvas.
+ * Exports a high-resolution 1600×920 PNG data URL of the current watercolor canvas.
  */
 export function exportArtworkPngDataUrl(drops, { nowMin = null } = {}) {
   const off = document.createElement('canvas');
   off.width = 1600;
-  off.height = 1000;
+  off.height = 920;
   renderWatercolorArtwork(off, drops, { nowMin, animateDropId: null });
   return off.toDataURL('image/png');
 }

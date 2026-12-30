@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.11-miroir-toile-du-jour';
+const CACHE_NAME = 'risonatore-v2.12-miroir-watercolor-craft';
 const CORE_ASSETS = [
   './',
   './index.html',
