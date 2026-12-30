@@ -356,11 +356,10 @@ function ensure3DStageMounted(container) {
     </div>
 
     <div class="liquid-drawer-shell">
-      <canvas id="aquariumCausticBg" class="drawer-caustic-canvas" width="380" height="300" aria-hidden="true"></canvas>
+      <canvas id="aquariumCausticBg" class="drawer-caustic-canvas" width="380" height="460" aria-hidden="true"></canvas>
       <div id="aquariumDataHost"></div>
-    </div>
 
-    <div class="bassin-disclosures">
+      <div class="bassin-disclosures">
       <details class="card liquid-card">
         <summary style="font-size:13px;font-weight:600;color:var(--color-primary);cursor:pointer">
           Langage secret de l’aquarium (pour l’œil expert)
@@ -406,6 +405,7 @@ function ensure3DStageMounted(container) {
           </label>
         </div>
       </details>
+      </div>
     </div>
   `;
 
@@ -573,9 +573,14 @@ export function renderBassinView(container, state, handlers) {
   const dataHost = container.querySelector('#aquariumDataHost');
   if (!dataHost) return;
 
+  const displayTempLabel =
+    pondState.temperature.tone === 'alert' || pondState.temperature.label === 'Surchauffe'
+      ? 'Beaucoup de monde'
+      : pondState.temperature.label;
+
   const tempPillClass =
     pondState.temperature.tone === 'alert'
-      ? 'temp-pill is-alert'
+      ? 'temp-pill is-busy'
       : pondState.temperature.tone === 'warn'
         ? 'temp-pill is-warn'
         : 'temp-pill is-ok';
@@ -591,7 +596,7 @@ export function renderBassinView(container, state, handlers) {
         </div>
         <div class="aquarium-time-col">
           <span class="aquarium-time tabular">${formatMinHHMM(activeMin)}</span>
-          <span class="${tempPillClass}">${escapeHtml(pondState.temperature.label)}</span>
+          <span class="${tempPillClass}">${escapeHtml(displayTempLabel)}</span>
         </div>
       </div>
 
@@ -618,7 +623,7 @@ export function renderBassinView(container, state, handlers) {
                   <button type="button" class="aquarium-group-row ${selectedFishId === g.id ? 'is-selected' : ''}" data-pond-group="${escapeHtml(g.id)}">
                     <span class="pond-dot" style="background:${dotColor}"></span>
                     <span class="aquarium-group-row-name">${escapeHtml(g.nom)}</span>
-                    <span class="aquarium-group-row-metric"><span class="aquarium-group-row-sep" aria-hidden="true">·</span><strong class="aquarium-group-row-count tabular">${g.n}</strong></span>
+                    <strong class="aquarium-group-row-count tabular">${g.n}</strong>
                   </button>
                 `;
               })

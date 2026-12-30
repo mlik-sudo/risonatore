@@ -4401,3 +4401,119 @@ body.bassin-fullscreen-active .tab-bar {
     background: #10323F !important;
   }
 }
+
+
+/* ============================================================================
+   V2.9 — BASSIN UNIQUEMENT : DÉGRADÉ CONTINU, VAGUES DISCRÈTES & AMBRE DOUX
+   ============================================================================ */
+
+/* 1. Un seul dégradé continu du haut du panneau jusqu'en bas de la page (zéro ligne sous grand chiffre ni coupure sous groupes) */
+.app-shell:has(#view-bassin.is-active) .main-content {
+  background: #C6E2EB !important;
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .main-content {
+  background: #0F2E39 !important;
+}
+
+#view-bassin {
+  background: linear-gradient(180deg, #0A3846 0%, #8CB8C6 34%, #D8ECF1 48%, #CEE6EE 76%, #C6E2EB 100%) !important;
+}
+
+#view-bassin.is-night-water {
+  background: linear-gradient(180deg, #061D26 0%, #103441 34%, #153C49 48%, #123440 76%, #0F2E39 100%) !important;
+}
+
+#view-bassin .aquarium3d-stage:not(.is-fullscreen)::after {
+  height: 118px;
+  background: linear-gradient(
+    180deg,
+    rgba(216, 236, 241, 0) 0%,
+    rgba(216, 236, 241, 0.36) 44%,
+    rgba(216, 236, 241, 0.86) 76%,
+    #D8ECF1 100%
+  ) !important;
+}
+
+#view-bassin.is-night-water .aquarium3d-stage:not(.is-fullscreen)::after {
+  background: linear-gradient(
+    180deg,
+    rgba(21, 60, 73, 0) 0%,
+    rgba(21, 60, 73, 0.44) 46%,
+    rgba(21, 60, 73, 0.88) 78%,
+    #153C49 100%
+  ) !important;
+}
+
+#view-bassin .liquid-drawer-shell {
+  margin: -54px auto 0;
+  border-radius: 28px 28px 0 0;
+  background: linear-gradient(180deg, #D8ECF1 0%, #CEE6EE 54%, #C6E2EB 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68) !important;
+  padding-bottom: 12px;
+}
+
+#view-bassin.is-night-water .liquid-drawer-shell {
+  background: linear-gradient(180deg, #153C49 0%, #123440 54%, #0F2E39 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(176, 232, 245, 0.22) !important;
+}
+
+#view-bassin .liquid-drawer {
+  background: transparent !important;
+  box-shadow: none !important;
+  padding-bottom: 10px !important;
+}
+
+#view-bassin.is-night-water .liquid-drawer {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#view-bassin .bassin-disclosures {
+  position: relative;
+  z-index: 1;
+  padding: 6px 18px 0;
+  margin-top: 0;
+}
+
+/* 2. Masquage progressif du haut et du bas des vagues pour garder une continuité soyeuse */
+#view-bassin .drawer-caustic-canvas {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000000 50%, rgba(0, 0, 0, 0.45) 88%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000000 50%, rgba(0, 0, 0, 0.45) 88%, transparent 100%);
+}
+
+/* 3. Badge « Beaucoup de monde » en ambre doux apaisant (au lieu du rouge) */
+#view-bassin .temp-pill.is-busy {
+  background: #F4DEC0;
+  color: #7A4608;
+  border: 1px solid rgba(154, 92, 16, 0.24);
+  box-shadow: none;
+}
+
+#view-bassin.is-night-water .temp-pill.is-busy {
+  background: rgba(218, 158, 72, 0.24);
+  color: #F9DBAA;
+  border: 1px solid rgba(240, 188, 108, 0.42);
+  box-shadow: none;
+}
+
+/* 4. Effectif groupe aligné proprement à droite sans point isolé */
+#view-bassin .aquarium-group-row-count {
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .tab-bar {
+    background: #F1F8FA !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .tab-bar .tab-btn > span {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar {
+    background: #10323F !important;
+  }
+}
