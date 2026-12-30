@@ -49,54 +49,60 @@ function buildSmoothBezierPath(coords, minY, maxY) {
 
 function renderDualCurveSvg(points, currentMin) {
   if (!points || points.length === 0) return '';
+  // Bound displayed timeline strictly to the active shift window (9 h – 17 h) to avoid isolated midnight spikes
+  const SHIFT_START = 9 * 60;
+  const SHIFT_END = 17 * 60;
+  const shiftPoints = points.filter((p) => p.min >= SHIFT_START && p.min <= SHIFT_END);
+  const activePoints = shiftPoints.length >= 2 ? shiftPoints : points;
+
   const W = 380;
-  const H = 122;
-  const padL = 24;
-  const padR = 12;
+  const H = 116;
+  const padL = 20;
+  const padR = 14;
   const padT = 14;
   const padB = 22;
   const innerW = W - padL - padR;
   const innerH = H - padT - padB;
   const baseY = padT + innerH;
 
-  const minT = points[0].min;
-  const maxT = points[points.length - 1].min;
+  const minT = activePoints[0].min;
+  const maxT = activePoints[activePoints.length - 1].min;
   const spanT = Math.max(60, maxT - minT);
 
-  const maxY = Math.max(50, ...points.map((p) => Math.max(p.master, p.real)));
+  const maxY = Math.max(50, ...activePoints.map((p) => Math.max(p.master, p.real)));
   const xOf = (min) => padL + ((min - minT) / spanT) * innerW;
   const yOf = (val) => padT + innerH - (val / maxY) * innerH;
 
-  const masterCoords = points.map((p) => [xOf(p.min), yOf(p.master)]);
-  const realCoords = points.map((p) => [xOf(p.min), yOf(p.real)]);
-  const echoCoords = points.map((p) => [xOf(p.min), Math.min(baseY, yOf(p.real * 0.65))]);
+  const masterCoords = activePoints.map((p) => [xOf(p.min), yOf(p.master)]);
+  const realCoords = activePoints.map((p) => [xOf(p.min), yOf(p.real)]);
+  const echoCoords = activePoints.map((p) => [xOf(p.min), Math.min(baseY, yOf(p.real * 0.65))]);
 
   const masterPath = buildSmoothBezierPath(masterCoords, padT, baseY);
   const realPath = buildSmoothBezierPath(realCoords, padT, baseY);
   const echoPath = buildSmoothBezierPath(echoCoords, padT, baseY);
 
-  const firstX = xOf(points[0].min).toFixed(1);
-  const lastX = xOf(points[points.length - 1].min).toFixed(1);
+  const firstX = xOf(activePoints[0].min).toFixed(1);
+  const lastX = xOf(activePoints[activePoints.length - 1].min).toFixed(1);
   const realArea = `${realPath} L${lastX},${baseY.toFixed(1)} L${firstX},${baseY.toFixed(1)} Z`;
   const echoArea = `${echoPath} L${lastX},${baseY.toFixed(1)} L${firstX},${baseY.toFixed(1)} Z`;
 
-  const nowX = Math.max(padL, Math.min(padL + innerW, xOf(currentMin)));
-  const curPt = points.reduce((best, p) => (Math.abs(p.min - currentMin) < Math.abs(best.min - currentMin) ? p : best), points[0]);
+  const inShiftWindow = currentMin >= minT && currentMin <= maxT;
+  const clampedMin = Math.max(minT, Math.min(maxT, currentMin));
+  const nowX = xOf(clampedMin);
+  const curPt = activePoints.reduce(
+    (best, p) => (Math.abs(p.min - clampedMin) < Math.abs(best.min - clampedMin) ? p : best),
+    activePoints[0]
+  );
   const nowY = yOf(curPt.real);
 
-  const startHr = Math.ceil(minT / 60);
-  const endHr = Math.floor(maxT / 60);
-  const tickStep = endHr - startHr > 10 ? 3 : 2;
-  const ticks = [];
-  for (let hr = startHr; hr <= endHr; hr += tickStep) ticks.push(hr);
-  if (ticks[ticks.length - 1] !== endHr) ticks.push(endHr);
+  const ticks = [9, 11, 13, 15, 17];
 
   return `
-    <svg viewBox="0 0 ${W} ${H}" class="chart-svg liquid-ribbon-svg" role="img" aria-label="Courbe liquide des visites">
+    <svg viewBox="0 0 ${W} ${H}" class="chart-svg liquid-ribbon-svg" role="img" aria-label="Courbe du quart de 9 h à 17 h">
       <defs>
         <linearGradient id="waterRibbonGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#1A889A" stop-opacity="0.26"/>
-          <stop offset="70%" stop-color="#0D5E6D" stop-opacity="0.09"/>
+          <stop offset="0%" stop-color="#1A889A" stop-opacity="0.28"/>
+          <stop offset="72%" stop-color="#0D5E6D" stop-opacity="0.09"/>
           <stop offset="100%" stop-color="#0D4550" stop-opacity="0"/>
         </linearGradient>
         <linearGradient id="waterEchoGrad" x1="0" y1="0" x2="0" y2="1">
@@ -111,17 +117,21 @@ function renderDualCurveSvg(points, currentMin) {
         )
         .join('')}
       <line x1="${padL}" y1="${baseY}" x2="${padL + innerW}" y2="${baseY}" stroke="rgba(13, 69, 80, 0.14)" stroke-width="1"/>
-      <line x1="${padL}" y1="${padT + innerH * 0.5}" x2="${padL + innerW}" y2="${padT + innerH * 0.5}" stroke="rgba(13, 69, 80, 0.12)" stroke-width="0.8" stroke-dasharray="3 3"/>
+      <line x1="${padL}" y1="${padT + innerH * 0.5}" x2="${padL + innerW}" y2="${padT + innerH * 0.5}" stroke="rgba(13, 69, 80, 0.11)" stroke-width="0.8" stroke-dasharray="3 3"/>
       <path d="${realArea}" fill="url(#waterRibbonGrad)"/>
       <path d="${echoArea}" fill="url(#waterEchoGrad)"/>
-      <path d="${masterPath}" fill="none" stroke="rgba(13, 69, 80, 0.28)" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <path d="${masterPath}" fill="none" stroke="rgba(13, 69, 80, 0.28)" stroke-width="1.25" stroke-dasharray="3 3"/>
       <path d="${realPath}" fill="none" stroke="#157A8C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="6.5" fill="rgba(21, 122, 140, 0.20)"/>
-      <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.6" fill="#FFFFFF" stroke="#157A8C" stroke-width="2"/>
+      ${
+        inShiftWindow
+          ? `<circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="6.5" fill="rgba(21, 122, 140, 0.20)"/>
+             <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.6" fill="#FFFFFF" stroke="#157A8C" stroke-width="2"/>`
+          : ''
+      }
       ${ticks
         .map(
           (hr) =>
-            `<text x="${xOf(hr * 60).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="#3B5B63">${hr % 24} h</text>`
+            `<text x="${xOf(hr * 60).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="#35565F">${hr} h</text>`
         )
         .join('')}
     </svg>
@@ -209,8 +219,8 @@ function boot3DEngineIfNeeded(container) {
     boite: stage,
     toile: canvas,
     etiquette,
-    // Exact inline framing: 26px misty glass overlap at bottom (0 in fullscreen)
-    marges: () => ({ droite: 0, dessous: isFullscreen ? 0 : 26 }),
+    // Exact inline framing: 54px progressive water-mist fade overlap at bottom (0 in fullscreen)
+    marges: () => ({ droite: 0, dessous: isFullscreen ? 0 : 54 }),
     toucher: (groupId) => {
       selectedFishId = groupId;
       activeBassin?.choisir(groupId);
@@ -289,6 +299,7 @@ function ensure3DStageMounted(container) {
         <span class="aquarium-pill" id="aquariumMuseumPill">Biodôme</span>
         <div class="aquarium-top-btns">
           <button type="button" id="toggleSoundPondBtn" class="aquarium-icon-btn" aria-pressed="false">Son</button>
+          <button type="button" id="toggleNightPondBtn" class="aquarium-icon-btn" aria-pressed="false">Nuit</button>
           <button type="button" id="openPondStandbyBtn" class="aquarium-icon-btn is-primary" aria-label="Plein écran méditatif">Plein écran ⤢</button>
         </div>
       </div>
@@ -301,46 +312,48 @@ function ensure3DStageMounted(container) {
 
     <div id="aquariumDataHost"></div>
 
-    <details class="card liquid-card" style="margin-top:10px">
-      <summary style="font-size:13px;font-weight:600;color:var(--color-primary);cursor:pointer">
-        Langage secret de l’aquarium (pour l’œil expert)
-      </summary>
-      <div class="species-legend-grid">
-        <div class="species-legend-item"><span><strong>1 poisson ou banc</strong> = 1 groupe validé à la caisse (entre à la nage, s’éloigne à sa sortie)</span></div>
-        <div class="species-legend-item"><span><strong>1 étoile de mer</strong> au fond = ~50 visiteurs · <strong>1 anémone rouge</strong> = ~250 visiteurs</span></div>
-        <div class="species-legend-item"><span><strong>Scolaire :</strong> Harengs / Saumon · <strong>TO :</strong> Sébastes / Esturgeon · <strong>CDJ Ville :</strong> Raie · <strong>BP :</strong> Bar · <strong>Standard :</strong> Maquereaux / Morue</span></div>
-      </div>
-    </details>
-
-    <details class="card liquid-card" id="simDrawerDetails" style="margin-top:10px">
-      <summary id="simDrawerSummary" style="font-size:13px;font-weight:600;color:var(--color-primary);cursor:pointer">
-        Simulation / Démo du quart (projeter les vagues du Master)
-      </summary>
-      <div class="sim-controls">
-        <div class="stepper-row">
-          <div class="stepper-info">
-            <span class="stepper-title">Activer la simulation sur le Master</span>
-            <span class="stepper-hint">Projette les groupes prévus sans modifier tes données réelles</span>
-          </div>
-          <button type="button" id="toggleSimEnabledBtn" class="toggle-pill">Inactif</button>
+    <div class="bassin-disclosures">
+      <details class="card liquid-card">
+        <summary style="font-size:13px;font-weight:600;color:var(--color-primary);cursor:pointer">
+          Langage secret de l’aquarium (pour l’œil expert)
+        </summary>
+        <div class="species-legend-grid">
+          <div class="species-legend-item"><span><strong>1 poisson ou banc</strong> = 1 groupe validé à la caisse (entre à la nage, s’éloigne à sa sortie)</span></div>
+          <div class="species-legend-item"><span><strong>1 étoile de mer</strong> au fond = ~50 visiteurs · <strong>1 anémone rouge</strong> = ~250 visiteurs</span></div>
+          <div class="species-legend-item"><span><strong>Scolaire :</strong> Harengs / Saumon · <strong>TO :</strong> Sébastes / Esturgeon · <strong>CDJ Ville :</strong> Raie · <strong>BP :</strong> Bar · <strong>Standard :</strong> Maquereaux / Morue</span></div>
         </div>
+      </details>
 
-        <label class="slider-field">
-          <div class="group-card-top"><span>Heure du quart</span><strong id="simMinuteVal" class="tabular">11 h 25</strong></div>
-          <input type="range" id="simMinuteRange" min="540" max="1020" step="5" value="685" />
-        </label>
+      <details class="card liquid-card" id="simDrawerDetails">
+        <summary id="simDrawerSummary" style="font-size:13px;font-weight:600;color:var(--color-primary);cursor:pointer">
+          Simulation / Démo du quart (projeter les vagues du Master)
+        </summary>
+        <div class="sim-controls">
+          <div class="stepper-row">
+            <div class="stepper-info">
+              <span class="stepper-title">Activer la simulation sur le Master</span>
+              <span class="stepper-hint">Projette les groupes prévus sans modifier tes données réelles</span>
+            </div>
+            <button type="button" id="toggleSimEnabledBtn" class="toggle-pill">Inactif</button>
+          </div>
 
-        <label class="slider-field">
-          <div class="group-card-top"><span>Retard vague du matin (9 h – 11 h)</span><strong id="simDelayVal" class="tabular">+15 min</strong></div>
-          <input type="range" id="simDelayRange" min="0" max="45" step="5" value="15" />
-        </label>
+          <label class="slider-field">
+            <div class="group-card-top"><span>Heure du quart</span><strong id="simMinuteVal" class="tabular">11 h 25</strong></div>
+            <input type="range" id="simMinuteRange" min="540" max="1020" step="5" value="685" />
+          </label>
 
-        <label class="slider-field">
-          <div class="group-card-top"><span>Écart d’effectif réel vs Master</span><strong id="simDeltaVal" class="tabular">0 %</strong></div>
-          <input type="range" id="simDeltaRange" min="-30" max="40" step="5" value="0" />
-        </label>
-      </div>
-    </details>
+          <label class="slider-field">
+            <div class="group-card-top"><span>Retard vague du matin (9 h – 11 h)</span><strong id="simDelayVal" class="tabular">+15 min</strong></div>
+            <input type="range" id="simDelayRange" min="0" max="45" step="5" value="15" />
+          </label>
+
+          <label class="slider-field">
+            <div class="group-card-top"><span>Écart d’effectif réel vs Master</span><strong id="simDeltaVal" class="tabular">0 %</strong></div>
+            <input type="range" id="simDeltaRange" min="-30" max="40" step="5" value="0" />
+          </label>
+        </div>
+      </details>
+    </div>
   `;
 
   stage = container.querySelector('#aquarium3dStage');
@@ -357,6 +370,12 @@ function ensure3DStageMounted(container) {
   container.querySelector('#toggleSoundPondBtn')?.addEventListener('click', () => {
     soundscape.toggle();
     syncSoundButtons();
+  });
+
+  container.querySelector('#toggleNightPondBtn')?.addEventListener('click', () => {
+    if (latestContext?.handlers?.onToggleNightMode) {
+      latestContext.handlers.onToggleNightMode();
+    }
   });
 
   container.querySelector('#openPondStandbyBtn')?.addEventListener('click', () => {
@@ -449,9 +468,17 @@ export function renderBassinView(container, state, handlers) {
   latestCallbacks = { syncNow };
   syncNow();
 
+  const nightOn = Boolean(state.settings.pondNightMode);
+  container.classList.toggle('is-night-water', nightOn);
+  const nightBtn = container.querySelector('#toggleNightPondBtn');
+  if (nightBtn) {
+    nightBtn.setAttribute('aria-pressed', String(nightOn));
+    nightBtn.classList.toggle('is-toggled', nightOn);
+  }
+
   const pill = container.querySelector('#aquariumMuseumPill');
   if (pill) {
-    pill.textContent = `${museumLabel(state.settings.activeMuseum)}${sim.enabled ? ' · Simulation' : ''}`;
+    pill.textContent = museumLabel(state.settings.activeMuseum);
   }
 
   // Sync stable Simulation readouts without touching the <input type="range"> DOM nodes
@@ -528,7 +555,8 @@ export function renderBassinView(container, state, handlers) {
                 return `
                   <button type="button" class="aquarium-group-row ${selectedFishId === g.id ? 'is-selected' : ''}" data-pond-group="${escapeHtml(g.id)}">
                     <span class="pond-dot" style="background:${dotColor}"></span>
-                    <span class="aquarium-group-row-text">${escapeHtml(g.nom)}</span>
+                    <span class="aquarium-group-row-name">${escapeHtml(g.nom)}</span>
+                    <span class="aquarium-group-row-sep" aria-hidden="true">·</span>
                     <strong class="aquarium-group-row-count tabular">${g.n}</strong>
                   </button>
                 `;

@@ -2462,3 +2462,378 @@ body.bassin-fullscreen-active .tab-bar {
   color: var(--color-text-secondary);
   text-align: center;
 }
+
+
+/* ============================================================================
+   V2.3 — GLASS WATER CALME (Bassin fondu brumeux & Comptoir net allégé)
+   ============================================================================ */
+
+/* 1. Bassin (haut) : zéro barre ni artefact parasite au-dessus de l'eau */
+.app-shell:has(#view-bassin.is-active) .top-bar {
+  display: none !important;
+}
+
+.app-shell:has(#view-bassin.is-active) .main-content {
+  max-width: 100% !important;
+  padding-top: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  background: linear-gradient(180deg, #0A3846 0%, #9EC2CD 52%, #CFE4EA 100%);
+}
+
+#view-bassin {
+  margin-top: 0 !important;
+  min-height: calc(100dvh - var(--tabbar-h) - env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, #0A3846 0%, #A6C7D1 46%, #CFE4EA 74%, #D9EBF0 100%);
+  padding-bottom: 18px;
+}
+
+#view-bassin .aquarium3d-stage {
+  margin: 0 !important;
+  width: 100% !important;
+  height: 404px !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+@media (min-width: 760px) {
+  #view-bassin .aquarium3d-stage {
+    height: 490px !important;
+  }
+}
+
+/* Fondu progressif (mask + brume d'eau) à la base de l'aquarium — zéro coupure blanche dure */
+#view-bassin .aquarium3d-stage:not(.is-fullscreen)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 96px;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(
+    180deg,
+    rgba(18, 76, 92, 0) 0%,
+    rgba(142, 190, 204, 0.28) 42%,
+    rgba(196, 224, 232, 0.76) 76%,
+    rgba(210, 232, 238, 0.96) 100%
+  );
+}
+
+#view-bassin .aquarium-top-bar {
+  top: calc(12px + env(safe-area-inset-top, 0px)) !important;
+  left: 14px !important;
+  right: 14px !important;
+  z-index: 7;
+}
+
+#view-bassin .aquarium-pill,
+#view-bassin .aquarium-icon-btn {
+  background: rgba(14, 58, 72, 0.46);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #F6FBFC;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+#view-bassin .aquarium-icon-btn.is-toggled {
+  background: rgba(10, 34, 44, 0.78);
+  border-color: rgba(172, 232, 244, 0.55);
+}
+
+#view-bassin .aquarium-icon-btn.is-primary {
+  background: rgba(232, 245, 248, 0.86);
+  color: #0A333E;
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+/* Mode Nuit apaisé sur Bassin */
+#view-bassin.is-night-water {
+  background: linear-gradient(180deg, #061D26 0%, #103542 48%, #183E4B 100%);
+}
+
+#view-bassin.is-night-water .aquarium3d-canvas {
+  filter: brightness(0.76) saturate(1.08);
+}
+
+#view-bassin.is-night-water .aquarium3d-stage:not(.is-fullscreen)::after {
+  background: linear-gradient(
+    180deg,
+    rgba(6, 29, 38, 0) 0%,
+    rgba(16, 52, 64, 0.45) 48%,
+    rgba(22, 62, 75, 0.94) 100%
+  );
+}
+
+/* 2. Bassin (bas) : tiroir en verre dépoli teinté eau, continu sans coupure */
+#view-bassin #aquariumDataHost,
+#view-bassin .bassin-disclosures {
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+#view-bassin .liquid-drawer {
+  position: relative;
+  z-index: 4;
+  margin: -52px 0 0 !important;
+  padding: 20px 18px 16px !important;
+  border-radius: 28px 28px 0 0 !important;
+  background: linear-gradient(
+    180deg,
+    rgba(214, 234, 240, 0.54) 0%,
+    rgba(218, 236, 241, 0.82) 34%,
+    rgba(224, 239, 243, 0.94) 100%
+  ) !important;
+  border: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52), 0 -12px 32px rgba(10, 52, 64, 0.10) !important;
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+}
+
+#view-bassin.is-night-water .liquid-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(20, 58, 70, 0.62) 0%,
+    rgba(18, 52, 64, 0.88) 40%,
+    rgba(16, 46, 57, 0.96) 100%
+  ) !important;
+  box-shadow: inset 0 1px 0 rgba(170, 224, 236, 0.18) !important;
+  color: #EAF6F8;
+}
+
+#view-bassin.is-night-water .aquarium-big-count,
+#view-bassin.is-night-water .aquarium-time,
+#view-bassin.is-night-water .aquarium-group-row,
+#view-bassin.is-night-water .aquarium-group-row-count {
+  color: #F2FAFC;
+}
+
+#view-bassin.is-night-water .aquarium-sub-count,
+#view-bassin.is-night-water .aquarium-gauge-labels,
+#view-bassin.is-night-water .aquarium-empty-hint {
+  color: rgba(214, 236, 242, 0.82);
+}
+
+#view-bassin.is-night-water .aquarium-group-row {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.bassin-disclosures {
+  padding: 10px 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#view-bassin .liquid-card {
+  background: rgba(235, 246, 249, 0.56) !important;
+  border: 1px solid rgba(13, 69, 80, 0.10) !important;
+  box-shadow: none !important;
+}
+
+#view-bassin.is-night-water .liquid-card {
+  background: rgba(18, 52, 64, 0.68) !important;
+  border-color: rgba(170, 224, 236, 0.16) !important;
+  color: #EAF6F8;
+}
+
+#view-bassin.is-night-water .liquid-card summary,
+#view-bassin.is-night-water .species-legend-item {
+  color: #DDF1F5 !important;
+}
+
+/* 3. Ligne compacte inline « École du Vieux-Moulin-Vert · 108 » */
+.aquarium-group-row {
+  gap: 7px;
+  background: rgba(244, 251, 253, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  transition: background-color 190ms var(--ease-out), border-color 190ms var(--ease-out);
+}
+
+.aquarium-group-row-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+.aquarium-group-row-sep {
+  flex-shrink: 0;
+  opacity: 0.55;
+}
+
+.aquarium-group-row-count {
+  flex-shrink: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0A2E36;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4. Comptoir : bordures/ombres allégées + micro-transitions d'état 180–220 ms */
+:root {
+  --color-border: rgba(13, 69, 80, 0.11);
+  --shadow-card: 0 1px 2px rgba(10, 37, 44, 0.025), 0 4px 14px rgba(10, 37, 44, 0.03);
+}
+
+#view-comptoir .card,
+#view-comptoir .group-card,
+.sheet .galaxy-card,
+.sheet .stepper-row {
+  background: #FFFFFF !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(13, 69, 80, 0.10);
+  box-shadow: 0 1px 2px rgba(10, 37, 44, 0.02), 0 4px 12px rgba(10, 37, 44, 0.028);
+}
+
+#view-comptoir .file-btn {
+  border: 1px dashed rgba(13, 69, 80, 0.18);
+  background: #F7FBFC;
+  box-shadow: none;
+  transition: background-color 190ms var(--ease-out), border-color 190ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+#view-comptoir .search-input,
+.sheet .field input[type="text"],
+.sheet .field select {
+  border: 1px solid rgba(13, 69, 80, 0.13);
+  box-shadow: none;
+  transition: border-color 190ms var(--ease-out), box-shadow 190ms var(--ease-out);
+}
+
+#view-comptoir .chip,
+.subtab-btn,
+.toggle-pill,
+.btn,
+.step-btn,
+#view-comptoir .group-card {
+  transition:
+    background-color 190ms var(--ease-out),
+    border-color 190ms var(--ease-out),
+    color 190ms var(--ease-out),
+    box-shadow 190ms var(--ease-out),
+    transform 180ms var(--ease-out);
+}
+
+/* 5. Contraste & netteté : chiffres tabulaires, badges XTRA/écarts et textes 100 % nets et opaques */
+.gline-qty,
+.gkpi-val,
+.step-val,
+.kpi-value,
+.aquarium-big-count,
+.aquarium-time,
+.res-id,
+.group-time,
+.badge {
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.aquarium-big-count,
+.aquarium-time {
+  color: #082026;
+}
+
+.badge-alert {
+  background: #FCE6E3 !important;
+  color: #8C2119 !important;
+  border: 1px solid rgba(140, 33, 25, 0.16);
+}
+
+.badge-warn {
+  background: #FDF0D5 !important;
+  color: #784006 !important;
+  border: 1px solid rgba(120, 64, 6, 0.16);
+}
+
+.badge-ok {
+  background: #DCF2EC !important;
+  color: #0A5649 !important;
+  border: 1px solid rgba(10, 86, 73, 0.14);
+}
+
+.badge-primary,
+.res-id {
+  background: #DFEFF2 !important;
+  color: #093A44 !important;
+}
+
+.temp-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: 0 1px 3px rgba(8, 32, 38, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #view-comptoir .chip,
+  .subtab-btn,
+  .toggle-pill,
+  .btn,
+  .step-btn,
+  #view-comptoir .group-card,
+  .aquarium-group-row,
+  #view-bassin .aquarium-icon-btn {
+    transition: none !important;
+  }
+}
+
+
+/* Polish v2.3.1 — Pill vertical alignment, isolated stage z-index, canvas mask dissolve & Night chart legibility */
+#view-bassin .aquarium3d-stage:not(.is-fullscreen) {
+  z-index: 1;
+}
+
+#view-bassin .aquarium3d-stage:not(.is-fullscreen) .aquarium3d-canvas {
+  -webkit-mask-image: linear-gradient(180deg, #000000 0%, #000000 74%, rgba(0, 0, 0, 0.42) 90%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000000 0%, #000000 74%, rgba(0, 0, 0, 0.42) 90%, transparent 100%);
+}
+
+#view-bassin .aquarium-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.aquarium-group-row-sep {
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+#view-bassin.is-night-water .chart-svg text {
+  fill: rgba(218, 240, 245, 0.84) !important;
+}
+
+#view-bassin.is-night-water .chart-svg line {
+  stroke: rgba(180, 225, 236, 0.16) !important;
+}
+
+#view-bassin.is-night-water .chart-svg path[stroke-dasharray] {
+  stroke: rgba(190, 232, 242, 0.44) !important;
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-bar {
+  background: rgba(10, 34, 43, 0.86) !important;
+  border-top-color: rgba(170, 224, 236, 0.16) !important;
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-btn {
+  color: rgba(198, 228, 236, 0.72);
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .tab-btn.is-active {
+  color: #8CE0EE !important;
+}

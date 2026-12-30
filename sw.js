@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.2.1-polish';
+const CACHE_NAME = 'risonatore-v2.3-glasswater-calm';
 const CORE_ASSETS = [
   './',
   './index.html',
