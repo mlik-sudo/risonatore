@@ -2322,3 +2322,134 @@ body.bassin-fullscreen-active .tab-bar {
     opacity: 0;
   }
 }
+
+
+/* ============================================================================
+   V2.2 — VUE BASSIN EDGE-TO-EDGE + TIROIR VERRE BRUMEUX & LISTE 1 LIGNE
+   ============================================================================ */
+#view-bassin {
+  margin-top: -12px;
+}
+
+#view-bassin .aquarium3d-stage {
+  margin-left: -14px;
+  margin-right: -14px;
+  width: calc(100% + 28px);
+  border-radius: 0 !important;
+  height: 350px;
+  box-shadow: none;
+}
+
+@media (min-width: 720px) {
+  #view-bassin .aquarium3d-stage {
+    margin-left: 0;
+    margin-right: 0;
+    width: 100%;
+    border-radius: 24px 24px 0 0 !important;
+    height: 460px;
+  }
+}
+
+#view-bassin .aquarium3d-stage.is-fullscreen {
+  margin: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+}
+
+#view-bassin .liquid-drawer {
+  margin: -26px -14px 0 !important;
+  padding: 18px 16px 16px !important;
+  border-radius: 26px 26px 0 0 !important;
+  background: linear-gradient(
+    180deg,
+    rgba(235, 245, 248, 0.76) 0%,
+    rgba(222, 237, 241, 0.88) 45%,
+    rgba(214, 231, 236, 0.96) 100%
+  ) !important;
+  border: none !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 -10px 28px rgba(8, 36, 46, 0.16) !important;
+}
+
+@media (min-width: 720px) {
+  #view-bassin .liquid-drawer {
+    margin: -26px 0 0 !important;
+    border-radius: 26px !important;
+  }
+}
+
+.temp-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.temp-pill.is-ok {
+  background: #0F6B5C;
+  color: #FFFFFF;
+}
+
+.temp-pill.is-warn {
+  background: #C47518;
+  color: #FFFFFF;
+}
+
+.temp-pill.is-alert {
+  background: #C84B36;
+  color: #FFFFFF;
+}
+
+#view-bassin .aquarium-gauge-track {
+  height: 6px;
+  background: rgba(13, 69, 80, 0.14);
+}
+
+.aquarium-group-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.aquarium-group-row {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.48);
+  color: var(--color-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+
+.aquarium-group-row:active,
+.aquarium-group-row.is-selected {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(13, 69, 80, 0.35);
+}
+
+.aquarium-group-row-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aquarium-empty-hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  text-align: center;
+}

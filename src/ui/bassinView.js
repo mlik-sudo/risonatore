@@ -68,8 +68,7 @@ function renderDualCurveSvg(points, currentMin) {
 
   const masterCoords = points.map((p) => [xOf(p.min), yOf(p.master)]);
   const realCoords = points.map((p) => [xOf(p.min), yOf(p.real)]);
-  // Secondary stratified liquid wave slightly softer beneath main ribbon
-  const echoCoords = points.map((p) => [xOf(p.min), Math.min(baseY, yOf(p.real * 0.68))]);
+  const echoCoords = points.map((p) => [xOf(p.min), Math.min(baseY, yOf(p.real * 0.65))]);
 
   const masterPath = buildSmoothBezierPath(masterCoords);
   const realPath = buildSmoothBezierPath(realCoords);
@@ -92,32 +91,32 @@ function renderDualCurveSvg(points, currentMin) {
   if (ticks[ticks.length - 1] !== endHr) ticks.push(endHr);
 
   return `
-    <svg viewBox="0 0 ${W} ${H}" class="chart-svg liquid-ribbon-svg" role="img" aria-label="Courbe liquide des entrées et sorties du musée">
+    <svg viewBox="0 0 ${W} ${H}" class="chart-svg liquid-ribbon-svg" role="img" aria-label="Courbe liquide des visites">
       <defs>
         <linearGradient id="waterRibbonGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#1A889A" stop-opacity="0.34"/>
-          <stop offset="65%" stop-color="#0D5E6D" stop-opacity="0.14"/>
-          <stop offset="100%" stop-color="#0D4550" stop-opacity="0.02"/>
+          <stop offset="0%" stop-color="#1A889A" stop-opacity="0.26"/>
+          <stop offset="70%" stop-color="#0D5E6D" stop-opacity="0.09"/>
+          <stop offset="100%" stop-color="#0D4550" stop-opacity="0"/>
         </linearGradient>
         <linearGradient id="waterEchoGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#43B4C4" stop-opacity="0.22"/>
-          <stop offset="100%" stop-color="#0D4550" stop-opacity="0.0"/>
-        </linearGradient>
-        <linearGradient id="waterStrokeGrad" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stop-color="#0D6C7A"/>
-          <stop offset="50%" stop-color="#1B97A8"/>
-          <stop offset="100%" stop-color="#0D5A68"/>
+          <stop offset="0%" stop-color="#43B4C4" stop-opacity="0.16"/>
+          <stop offset="100%" stop-color="#0D4550" stop-opacity="0"/>
         </linearGradient>
       </defs>
-      <line x1="${padL}" y1="${baseY}" x2="${padL + innerW}" y2="${baseY}" stroke="rgba(13, 69, 80, 0.16)" stroke-width="1"/>
-      <line x1="${padL}" y1="${padT + innerH * 0.5}" x2="${padL + innerW}" y2="${padT + innerH * 0.5}" stroke="rgba(13, 69, 80, 0.09)" stroke-width="0.8" stroke-dasharray="3 3"/>
+      ${ticks
+        .map(
+          (hr) =>
+            `<line x1="${xOf(hr * 60).toFixed(1)}" y1="${padT}" x2="${xOf(hr * 60).toFixed(1)}" y2="${baseY}" stroke="rgba(13, 69, 80, 0.08)" stroke-width="1"/>`
+        )
+        .join('')}
+      <line x1="${padL}" y1="${baseY}" x2="${padL + innerW}" y2="${baseY}" stroke="rgba(13, 69, 80, 0.14)" stroke-width="1"/>
+      <line x1="${padL}" y1="${padT + innerH * 0.5}" x2="${padL + innerW}" y2="${padT + innerH * 0.5}" stroke="rgba(13, 69, 80, 0.12)" stroke-width="0.8" stroke-dasharray="3 3"/>
       <path d="${realArea}" fill="url(#waterRibbonGrad)"/>
       <path d="${echoArea}" fill="url(#waterEchoGrad)"/>
-      <path d="${masterPath}" fill="none" stroke="rgba(13, 69, 80, 0.34)" stroke-width="1.35" stroke-dasharray="4 3"/>
-      <path d="${realPath}" fill="none" stroke="url(#waterStrokeGrad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-      <line x1="${nowX.toFixed(1)}" y1="${padT}" x2="${nowX.toFixed(1)}" y2="${baseY}" stroke="#167B8C" stroke-width="1.2" opacity="0.45"/>
-      <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="7" fill="rgba(27, 151, 168, 0.18)"/>
-      <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.8" fill="#FFFFFF" stroke="#0D6C7A" stroke-width="2"/>
+      <path d="${masterPath}" fill="none" stroke="rgba(13, 69, 80, 0.28)" stroke-width="1.2" stroke-dasharray="3 3"/>
+      <path d="${realPath}" fill="none" stroke="#157A8C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="6.5" fill="rgba(21, 122, 140, 0.20)"/>
+      <circle cx="${nowX.toFixed(1)}" cy="${nowY.toFixed(1)}" r="3.6" fill="#FFFFFF" stroke="#157A8C" stroke-width="2"/>
       ${ticks
         .map(
           (hr) =>
@@ -209,8 +208,8 @@ function boot3DEngineIfNeeded(container) {
     boite: stage,
     toile: canvas,
     etiquette,
-    // Exact inline framing: stage is a standalone card with 18px bottom drawer overlap (0 in fullscreen)
-    marges: () => ({ droite: 0, dessous: isFullscreen ? 0 : 18 }),
+    // Exact inline framing: 26px misty glass overlap at bottom (0 in fullscreen)
+    marges: () => ({ droite: 0, dessous: isFullscreen ? 0 : 26 }),
     toucher: (groupId) => {
       selectedFishId = groupId;
       activeBassin?.choisir(groupId);
@@ -484,20 +483,27 @@ export function renderBassinView(container, state, handlers) {
   const dataHost = container.querySelector('#aquariumDataHost');
   if (!dataHost) return;
 
+  const tempPillClass =
+    pondState.temperature.tone === 'alert'
+      ? 'temp-pill is-alert'
+      : pondState.temperature.tone === 'warn'
+        ? 'temp-pill is-warn'
+        : 'temp-pill is-ok';
+
+  const activeColorById = new Map((pondState.active || []).map((g) => [g.id, g.color]));
+
   dataHost.innerHTML = `
-    <section class="card liquid-drawer aquarium-drawer">
+    <section class="liquid-drawer aquarium-drawer">
       <div class="aquarium-drawer-head">
         <div>
           <div class="aquarium-big-count tabular">${pondState.realVisitorsNow} ${personWord}</div>
-          <div class="aquarium-sub-count">${pondState.activeGroupCount} ${groupWord} · Master prévu : ${pondState.masterVisitorsNow}</div>
+          <div class="aquarium-sub-count">${pondState.activeGroupCount} ${groupWord}</div>
         </div>
         <div class="aquarium-time-col">
           <span class="aquarium-time tabular">${formatMinHHMM(activeMin)}</span>
-          <span class="badge ${pondState.temperature.tone === 'alert' ? 'badge-alert' : pondState.temperature.tone === 'warn' ? 'badge-warn' : 'badge-ok'}">${escapeHtml(pondState.temperature.label)}</span>
+          <span class="${tempPillClass}">${escapeHtml(pondState.temperature.label)}</span>
         </div>
       </div>
-
-      <div class="aquarium-status-pill">${escapeHtml(statusText)}</div>
 
       <div class="aquarium-gauge-wrap" aria-label="Jauge d’affluence de 0 à 250 personnes">
         <div class="aquarium-gauge-track">
@@ -505,28 +511,28 @@ export function renderBassinView(container, state, handlers) {
         </div>
         <div class="aquarium-gauge-labels tabular">
           <span>0</span>
-          <span>50 (★)</span>
+          <span>50</span>
           <span>150</span>
-          <span>250 (❀)</span>
+          <span>250</span>
         </div>
       </div>
 
       ${renderDualCurveSvg(curves, activeMin)}
 
-      <div class="aquarium-flow-legend">
-        <span>▲ Entrées imminentes : <strong>${pondState.enteringSoon}</strong></span>
-        <span>▼ Sorties &lt; 15 min : <strong>${pondState.exitingSoon}</strong></span>
-      </div>
-
       ${
         list3D.length > 0
-          ? `<div class="group-meta-row" style="margin-top:10px">${list3D
+          ? `<div class="aquarium-group-rows">${list3D
               .map((g) => {
-                const espName = ESPECES[g.esp]?.nom || g.esp;
-                return `<button type="button" class="pond-group-pill ${selectedFishId === g.id ? 'is-selected' : ''}" data-pond-group="${escapeHtml(g.id)}"><strong>${escapeHtml(g.nom)}</strong> · ${g.n} <span style="opacity:0.75">(${escapeHtml(espName)})</span></button>`;
+                const dotColor = activeColorById.get(g.id) || '#1E7A8C';
+                return `
+                  <button type="button" class="aquarium-group-row ${selectedFishId === g.id ? 'is-selected' : ''}" data-pond-group="${escapeHtml(g.id)}">
+                    <span class="pond-dot" style="background:${dotColor}"></span>
+                    <span class="aquarium-group-row-text">${escapeHtml(g.nom)} · <strong class="tabular">${g.n}</strong></span>
+                  </button>
+                `;
               })
               .join('')}</div>`
-          : ''
+          : `<p class="aquarium-empty-hint">En attente d’un passage validé à la caisse.</p>`
       }
     </section>
   `;
