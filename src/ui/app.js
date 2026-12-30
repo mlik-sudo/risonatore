@@ -173,7 +173,7 @@ async function init() {
       window.location.reload();
     });
     navigator.serviceWorker
-      .register('./sw.js?v=2.10')
+      .register('./sw.js?v=2.11')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -2245,11 +2245,12 @@ function renderAuditBillingDrawer() {
 // VIEWS 2 & 3 : BASSIN VIVANT & MIROIR ÉMOTIONNEL (TRANCHE 3)
 // ============================================================================
 async function handleAddEmotionDrop(drop) {
-  await state.store.addEmotionDrop({ ...drop, shiftDateISO: state.shiftDateISO });
+  const saved = await state.store.addEmotionDrop({ ...drop, shiftDateISO: state.shiftDateISO });
   state.emotionDrops = await state.store.listEmotionDrops(state.shiftDateISO);
+  state.lastAddedDropId = saved?.id || null;
   const meta = getEmotionMeta(drop.emotionId);
   renderMiroirPreview();
-  showToast(`Touche déposée · ${meta.label}`);
+  showToast(`Trace déposée · ${meta.label}`);
 }
 
 function renderBassinPreview() {
@@ -2270,8 +2271,9 @@ function renderMiroirPreview() {
     onDeleteLast: async () => {
       await state.store.deleteLastEmotionDrop(state.shiftDateISO);
       state.emotionDrops = await state.store.listEmotionDrops(state.shiftDateISO);
+      state.lastAddedDropId = null;
       renderMiroirPreview();
-      showToast('Dernière touche supprimée');
+      showToast('Dernière trace annulée');
     },
     onClearDrops: async () => {
       await state.store.clearEmotionDrops(state.shiftDateISO);

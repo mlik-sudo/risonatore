@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.10-achalande-dark-audit';
+const CACHE_NAME = 'risonatore-v2.11-miroir-toile-du-jour';
 const CORE_ASSETS = [
   './',
   './index.html',

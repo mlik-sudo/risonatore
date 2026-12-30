@@ -9,6 +9,26 @@ const OPS_DB_NAME = 'risonatore_operations';
 const OPS_DB_VERSION = 1;
 const EMO_DB_NAME = 'risonatore_emotions_private';
 const EMO_DB_VERSION = 1;
+const EMO_LS_FALLBACK_KEY = 'risonatore_emotions_private_v1';
+
+function readAllEmoFallback() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(EMO_LS_FALLBACK_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return null;
+  }
+}
+
+function writeAllEmoFallback(allDrops) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(EMO_LS_FALLBACK_KEY, JSON.stringify(allDrops));
+  } catch {}
+}
 
 const DEFAULT_SETTINGS = Object.freeze({
   activeMuseum: 'biodome',
@@ -202,7 +222,9 @@ export class RisonatoreStore {
   // --------------------------------------------------------------------------
   async listEmotionDrops(shiftDateISO) {
     if (this.memoryMode || !this.emoDb) {
-      return this.mem.emotions
+      const ls = readAllEmoFallback();
+      const source = ls !== null ? ls : this.mem.emotions;
+      return source
         .filter((d) => d.shiftDateISO === shiftDateISO)
         .sort((a, b) => a.minuteOfDay - b.minuteOfDay || a.tsMs - b.tsMs);
     }
@@ -225,6 +247,9 @@ export class RisonatoreStore {
     this.mem.emotions.push(record);
     if (!this.memoryMode && this.emoDb) {
       await idbTx(this.emoDb, 'drops', 'readwrite', (store) => store.put(record));
+    } else {
+      const ls = readAllEmoFallback();
+      if (ls !== null) writeAllEmoFallback([...ls, record]);
     }
     return record;
   }
@@ -236,6 +261,9 @@ export class RisonatoreStore {
     this.mem.emotions = this.mem.emotions.filter((d) => d.id !== latest.id);
     if (!this.memoryMode && this.emoDb) {
       await idbTx(this.emoDb, 'drops', 'readwrite', (store) => store.delete(latest.id));
+    } else {
+      const ls = readAllEmoFallback();
+      if (ls !== null) writeAllEmoFallback(ls.filter((d) => d.id !== latest.id));
     }
     return latest;
   }
@@ -247,6 +275,9 @@ export class RisonatoreStore {
       await idbTx(this.emoDb, 'drops', 'readwrite', (store) => {
         for (const d of list) store.delete(d.id);
       });
+    } else {
+      const ls = readAllEmoFallback();
+      if (ls !== null) writeAllEmoFallback(ls.filter((d) => d.shiftDateISO !== shiftDateISO));
     }
   }
 
