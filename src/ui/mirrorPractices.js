@@ -10,6 +10,7 @@
 import { EMOTION_PIGMENTS } from '../viz/fluxEngine.js';
 import { WATERCOLOR_PALETTE } from '../viz/mirrorCanvas.js';
 import { MandalaStudioEngine, MANDALA_SIZE } from './mandalaEngine.js';
+import { DechargeStudioEngine } from './dechargeEngine.js';
 import { escapeHtml } from './icons.js';
 
 const BRUSH_SIZES = Object.freeze([
@@ -70,31 +71,53 @@ function renderMandalaMiniSvg() {
   `;
 }
 
+function renderDechargeMiniSvg() {
+  return `
+    <svg viewBox="0 0 72 72" class="atelier-free-svg" aria-hidden="true">
+      <rect width="72" height="72" rx="14" fill="#FCFBF7"/>
+      <path d="M14 48 C24 26, 42 22, 58 34" fill="none" stroke="#CC6A1E" stroke-width="7" stroke-linecap="round" opacity="0.34"/>
+      <path d="M18 32 C34 44, 46 52, 60 40" fill="none" stroke="#3E8FAE" stroke-width="5.5" stroke-linecap="round" opacity="0.36"/>
+      <circle cx="54" cy="24" r="2.2" fill="#EC66A8" opacity="0.45"/>
+      <circle cx="24" cy="54" r="1.8" fill="#E59B28" opacity="0.48"/>
+    </svg>
+  `;
+}
+
 /**
  * Step 1 — Choisir (inside Miroir > Atelier intérieur).
- * Lets the user pick one trace from today's Toile du jour (heure, émotion, intensité),
- * or start fresh with « Partir de rien ».
+ * Lets the user switch between Mandala de l'instant & Décharge sans forme, then
+ * pick one trace from today's Toile du jour (heure, émotion, intensité), or « Partir de rien ».
  */
-export function renderAtelierSection(host, drops, { onStartMandala }) {
+export function renderAtelierSection(
+  host,
+  drops,
+  { activePractice = 'mandala', onSelectPractice, onStartPractice }
+) {
   const traces = Array.isArray(drops)
     ? [...drops].sort((a, b) => (b.tsMs || 0) - (a.tsMs || 0) || b.minuteOfDay - a.minuteOfDay)
     : [];
+  const isDecharge = activePractice === 'decharge';
 
   host.innerHTML = `
     <section class="card atelier-intro-card">
+      <div class="atelier-practice-switch" role="tablist" aria-label="Pratique de l’Atelier intérieur">
+        <button type="button" class="atelier-practice-pill ${!isDecharge ? 'is-active' : ''}" role="tab" aria-selected="${!isDecharge}" data-atelier-practice="mandala">Mandala de l’instant</button>
+        <button type="button" class="atelier-practice-pill ${isDecharge ? 'is-active' : ''}" role="tab" aria-selected="${isDecharge}" data-atelier-practice="decharge">Décharge sans forme</button>
+      </div>
+
       <div class="atelier-heading-row">
         <div>
-          <h3 class="atelier-title">Mandala de l’instant</h3>
+          <h3 class="atelier-title">${isDecharge ? 'Décharge sans forme' : 'Mandala de l’instant'}</h3>
           <p class="atelier-sub">Choisis un moment de ta Toile du jour ou pars d’une feuille vierge.</p>
         </div>
         <span class="atelier-step-pill">1. Choisir</span>
       </div>
 
       <button type="button" id="atelierStartBlankBtn" class="atelier-blank-card">
-        <div class="atelier-blank-art">${renderMandalaMiniSvg()}</div>
+        <div class="atelier-blank-art">${isDecharge ? renderDechargeMiniSvg() : renderMandalaMiniSvg()}</div>
         <div class="atelier-blank-body">
           <span class="atelier-blank-title">Partir de rien</span>
-          <span class="atelier-blank-sub">Feuille blanche · couleur libre</span>
+          <span class="atelier-blank-sub">${isDecharge ? 'Grande feuille libre · aucun guide' : 'Feuille blanche · couleur libre'}</span>
         </div>
       </button>
 
@@ -128,8 +151,15 @@ export function renderAtelierSection(host, drops, { onStartMandala }) {
     </section>
   `;
 
+  host.querySelectorAll('[data-atelier-practice]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.atelierPractice;
+      if (next && next !== activePractice) onSelectPractice?.(next);
+    });
+  });
+
   host.querySelector('#atelierStartBlankBtn')?.addEventListener('click', () => {
-    onStartMandala(null);
+    onStartPractice?.(activePractice, null);
   });
 
   host.querySelectorAll('[data-atelier-drop-id]').forEach((btn) => {
@@ -137,7 +167,7 @@ export function renderAtelierSection(host, drops, { onStartMandala }) {
       const found = traces.find((d) => d.id === btn.dataset.atelierDropId);
       if (!found) return;
       const pig = getPigmentInfo(found.emotionId);
-      onStartMandala({
+      onStartPractice?.(activePractice, {
         dropId: found.id,
         minuteOfDay: found.minuteOfDay,
         emotionId: found.emotionId,
@@ -494,6 +524,359 @@ export function openMandalaJourney(selectedMoment, { onKeepDrawing, onExit }) {
       if (artworkImg) artworkImg.classList.add('is-dissolving');
       const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       dissolveTimer = setTimeout(exitJourney, reducedMotion ? 160 : 720);
+    });
+  }
+}
+
+/**
+ * « Décharge sans forme » — Parcours sobre en 4 temps (Choisir -> Explorer -> Regarder -> Garder / Laisser partir).
+ * - Feuille coton plein écran, aucun guide, aucun cercle, aucune symétrie.
+ * - Consigne d'ouverture qui disparaît au premier trait : « Laisse aller ta main. Rien à représenter. »
+ * - Multi-touch gestuel : lent = fin/dense, rapide = large/sec + éclaboussures, immobile = flaque qui s'étend.
+ * - Barre 8 couleurs discrète qui s'efface pendant qu'on peint ; ni taille de pinceau ni Annuler.
+ * - « Laisser partir » : après confirmation, dilution dans l'eau pendant 3 s jusqu'au papier blanc.
+ */
+export function openDechargeJourney(selectedMoment, { onKeepDrawing, onExit }) {
+  const overlay = document.getElementById('fullscreenOverlay');
+  if (!overlay) return;
+
+  const pigments = EMOTION_PIGMENTS.map((p) => {
+    const pal = WATERCOLOR_PALETTE[p.id] || { color: p.color, label: p.label };
+    return { id: p.id, label: pal.label, color: pal.color };
+  });
+
+  const initialPigment = selectedMoment?.emotionId
+    ? pigments.find((p) => p.id === selectedMoment.emotionId) || pigments[0]
+    : pigments[0];
+
+  const momentSubtitle = selectedMoment
+    ? formatMomentSummary(selectedMoment)
+    : 'Partir de rien';
+
+  // Match canvas aspect ratio closely to the iPhone screen so the paper fills almost the entire viewport!
+  const vw = Math.max(320, window.innerWidth || 375);
+  const vh = Math.max(480, window.innerHeight || 812);
+  const canvasW = vw <= vh ? 900 : Math.min(1500, Math.round(900 * (vw / vh)));
+  const canvasH = vw <= vh ? Math.min(1760, Math.max(1100, Math.round(900 * (vh / vw)))) : 900;
+
+  let engine = null;
+  let lookTimer = null;
+  let dilutionRaf = 0;
+  let finishTimer = null;
+  let hideBarTimer = null;
+
+  const preventGesture = (e) => e.preventDefault();
+
+  const cleanup = () => {
+    clearTimeout(lookTimer);
+    clearTimeout(finishTimer);
+    clearTimeout(hideBarTimer);
+    if (dilutionRaf) {
+      cancelAnimationFrame(dilutionRaf);
+      dilutionRaf = 0;
+    }
+    document.removeEventListener('keydown', onKeyDown, true);
+    document.removeEventListener('gesturestart', preventGesture);
+    document.removeEventListener('gesturechange', preventGesture);
+    document.removeEventListener('gestureend', preventGesture);
+    document.body.classList.remove('decharge-lock-scroll');
+    engine?.destroy();
+    engine = null;
+  };
+
+  const exitJourney = () => {
+    cleanup();
+    overlay.hidden = true;
+    overlay.className = 'fullscreen-overlay';
+    overlay.innerHTML = '';
+    onExit?.();
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      exitJourney();
+    }
+  };
+
+  document.addEventListener('keydown', onKeyDown, true);
+  document.addEventListener('gesturestart', preventGesture, { passive: false });
+  document.addEventListener('gesturechange', preventGesture, { passive: false });
+  document.addEventListener('gestureend', preventGesture, { passive: false });
+  document.body.classList.add('decharge-lock-scroll');
+
+  overlay.hidden = false;
+  overlay.className = 'fullscreen-overlay is-decharge-studio';
+  overlay.innerHTML = `
+    <div class="decharge-paper-wrap">
+      <canvas id="dechargeCanvas" class="decharge-canvas" width="${canvasW}" height="${canvasH}" aria-label="Feuille libre — Décharge sans forme"></canvas>
+      <p class="decharge-opening-prompt" id="dechargePrompt">Laisse aller ta main. Rien à représenter.</p>
+    </div>
+
+    <div class="decharge-floating-top">
+      <button type="button" id="closeDechargeBtn" class="btn btn-ghost btn-sm decharge-pill-btn">Quitter</button>
+      <button type="button" id="finishDechargeBtn" class="btn btn-primary btn-sm decharge-pill-btn decharge-finish-btn">Terminer</button>
+    </div>
+
+    <div class="decharge-color-dock" id="dechargeColorDock" role="radiogroup" aria-label="Couleurs">
+      ${pigments
+        .map(
+          (p) => `
+        <button
+          type="button"
+          class="decharge-swatch ${p.id === initialPigment.id ? 'is-selected' : ''}"
+          data-decharge-color="${p.color}"
+          data-decharge-label="${escapeHtml(p.label)}"
+          aria-label="${escapeHtml(p.label)}"
+          aria-checked="${p.id === initialPigment.id ? 'true' : 'false'}"
+          role="radio"
+          style="--swatch-hex:${p.color}"
+        >
+          <span class="studio-swatch-fill"></span>
+        </button>
+      `
+        )
+        .join('')}
+    </div>
+  `;
+
+  const canvas = overlay.querySelector('#dechargeCanvas');
+  const promptEl = overlay.querySelector('#dechargePrompt');
+
+  engine = new DechargeStudioEngine(canvas, {
+    color: initialPigment.color,
+    onFirstMark: () => {
+      promptEl?.classList.add('is-hidden');
+    },
+    onActivityChange: (isPainting) => {
+      clearTimeout(hideBarTimer);
+      if (isPainting) {
+        overlay.classList.add('is-painting');
+      } else {
+        hideBarTimer = setTimeout(() => {
+          overlay.classList.remove('is-painting');
+        }, 160);
+      }
+    }
+  });
+
+  const canvasCoords = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvasW,
+      y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvasH
+    };
+  };
+
+  // Multi-touch pointer handlers + strict scroll/zoom lock
+  canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try {
+      canvas.setPointerCapture?.(e.pointerId);
+    } catch {}
+    const pt = canvasCoords(e);
+    engine?.pointerDown(e.pointerId, pt.x, pt.y);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!engine?.getActivePointerCount()) return;
+    e.preventDefault();
+    const pt = canvasCoords(e);
+    engine.pointerMove(e.pointerId, pt.x, pt.y);
+  });
+
+  const onEnd = (e) => {
+    engine?.pointerUp(e.pointerId);
+  };
+  canvas.addEventListener('pointerup', onEnd);
+  canvas.addEventListener('pointercancel', onEnd);
+  canvas.addEventListener('lostpointercapture', onEnd);
+
+  // Discreet 8-color swatch bar
+  overlay.querySelectorAll('[data-decharge-color]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      engine?.setColor(btn.dataset.dechargeColor);
+      overlay.querySelectorAll('[data-decharge-color]').forEach((b) => {
+        const sel = b === btn;
+        b.classList.toggle('is-selected', sel);
+        b.setAttribute('aria-checked', String(sel));
+      });
+    });
+  });
+
+  overlay.querySelector('#closeDechargeBtn')?.addEventListener('click', exitJourney);
+
+  // Step 3 & 4: Regarder (silent pause -> optional note -> Garder / Laisser partir with 3s water dilution!)
+  overlay.querySelector('#finishDechargeBtn')?.addEventListener('click', () => {
+    const exported = engine.exportFinishedArtwork();
+    engine.destroy();
+    engine = null;
+    enterDechargeLookStage(exported);
+  });
+
+  function enterDechargeLookStage(exported) {
+    const { dataUrl, paperCanvas, pigmentCanvas, w, h } = exported;
+
+    overlay.className = 'fullscreen-overlay is-practice-studio is-look-stage is-look-silent is-decharge-look';
+    overlay.innerHTML = `
+      <div class="look-topbar" id="lookTopbar" hidden>
+        <button type="button" id="lookExitBtn" class="btn btn-ghost btn-sm studio-nav-btn">Quitter</button>
+        <span class="look-moment-tag tabular">${escapeHtml(momentSubtitle)}</span>
+        <span class="look-spacer" aria-hidden="true"></span>
+      </div>
+
+      <div class="look-artwork-stage" id="lookArtworkStage">
+        <canvas id="dechargeLookCanvas" class="look-artwork-img is-decharge-artwork" width="${w}" height="${h}" aria-label="Décharge sans forme terminée"></canvas>
+      </div>
+
+      <div class="look-reflection-panel" id="lookReflectionPanel" hidden>
+        <label class="look-question-label" for="lookNoteInput">Qu’est-ce que tu remarques ?</label>
+        <textarea
+          id="lookNoteInput"
+          class="look-note-input"
+          rows="2"
+          maxlength="240"
+          placeholder="Un mot, une forme, ou rien du tout (facultatif)"
+        ></textarea>
+
+        <div class="look-decision-row" id="lookDecisionRow">
+          <button type="button" id="letGoBtn" class="btn btn-ghost btn-sm look-letgo-btn">Laisser partir</button>
+          <button type="button" id="keepDrawingBtn" class="btn btn-primary btn-sm look-keep-btn">Garder</button>
+        </div>
+
+        <div class="look-confirm-box" id="lookConfirmBox" hidden>
+          <p class="look-confirm-text">Laisser partir ce dessin ? Il ne sera pas conservé.</p>
+          <div class="look-confirm-actions">
+            <button type="button" id="cancelLetGoBtn" class="btn btn-ghost btn-sm">Revenir</button>
+            <button type="button" id="confirmLetGoBtn" class="btn btn-secondary btn-sm look-confirm-delete-btn">Confirmer</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const lookCanvas = overlay.querySelector('#dechargeLookCanvas');
+    const lctx = lookCanvas.getContext('2d');
+    lctx.drawImage(paperCanvas, 0, 0);
+    lctx.drawImage(pigmentCanvas, 0, 0);
+
+    const topbar = overlay.querySelector('#lookTopbar');
+    const panel = overlay.querySelector('#lookReflectionPanel');
+    const decisionRow = overlay.querySelector('#lookDecisionRow');
+    const confirmBox = overlay.querySelector('#lookConfirmBox');
+    const noteInput = overlay.querySelector('#lookNoteInput');
+
+    lookTimer = setTimeout(() => {
+      overlay.classList.remove('is-look-silent');
+      overlay.classList.add('is-look-ready');
+      if (topbar) topbar.hidden = false;
+      if (panel) panel.hidden = false;
+    }, LOOK_PAUSE_MS);
+
+    overlay.querySelector('#lookExitBtn')?.addEventListener('click', exitJourney);
+
+    overlay.querySelector('#keepDrawingBtn')?.addEventListener('click', async () => {
+      const note = noteInput ? noteInput.value.trim() : '';
+      cleanup();
+      overlay.hidden = true;
+      overlay.className = 'fullscreen-overlay';
+      overlay.innerHTML = '';
+      await onKeepDrawing?.({
+        practiceId: 'decharge',
+        practiceTitle: 'Décharge sans forme',
+        dataUrl,
+        note,
+        moment: selectedMoment
+          ? {
+              minuteOfDay: selectedMoment.minuteOfDay,
+              emotionId: selectedMoment.emotionId,
+              emotionLabel: selectedMoment.emotionLabel,
+              emotionColor: selectedMoment.emotionColor,
+              intensity: selectedMoment.intensity,
+              intensityLabel: selectedMoment.intensityLabel
+            }
+          : null
+      });
+    });
+
+    overlay.querySelector('#letGoBtn')?.addEventListener('click', () => {
+      if (decisionRow) decisionRow.hidden = true;
+      if (confirmBox) confirmBox.hidden = false;
+    });
+
+    overlay.querySelector('#cancelLetGoBtn')?.addEventListener('click', () => {
+      if (confirmBox) confirmBox.hidden = true;
+      if (decisionRow) decisionRow.hidden = false;
+    });
+
+    // « Laisser partir » : après confirmation, la peinture se dilue dans l'eau pendant 3 secondes, jusqu'au papier blanc!
+    overlay.querySelector('#confirmLetGoBtn')?.addEventListener('click', () => {
+      if (panel) panel.classList.add('is-fading-out');
+      if (topbar) topbar.classList.add('is-fading-out');
+
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const DURATION_MS = 3000;
+      const startMs = performance.now();
+      const dirs = [
+        [1, 0], [-1, 0], [0, 1], [0, -1],
+        [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]
+      ];
+
+      const animateWaterDilution = (now) => {
+        const t = Math.min(1, (now - startMs) / DURATION_MS);
+        const eased = 1 - Math.pow(1 - t, 2.2);
+
+        // Pure cotton paper stays calm and solid underneath
+        lctx.clearRect(0, 0, w, h);
+        lctx.globalAlpha = 1;
+        lctx.globalCompositeOperation = 'source-over';
+        lctx.drawImage(paperCanvas, 0, 0);
+
+        // Paint progressively dilutes into flowing clear water until alpha reaches 0 at 3.0s
+        const remainingAlpha = Math.max(0, 1 - Math.pow(t, 1.35));
+        if (remainingAlpha > 0.004) {
+          if (reducedMotion) {
+            lctx.globalAlpha = remainingAlpha;
+            lctx.drawImage(pigmentCanvas, 0, 0);
+          } else {
+            const scale = 1 + eased * 0.075;
+            const spread = eased * 38;
+            const ox = (w - w * scale) * 0.5;
+            const oy = (h - h * scale) * 0.5;
+
+            // Core pigment softening & expanding outward in water
+            lctx.globalAlpha = remainingAlpha * 0.45;
+            lctx.drawImage(pigmentCanvas, ox, oy, w * scale, h * scale);
+
+            // Soft 8-way aqueous diffusion halo simulating water carrying pigment away
+            lctx.globalAlpha = remainingAlpha * 0.14;
+            for (const [dx, dy] of dirs) {
+              lctx.drawImage(
+                pigmentCanvas,
+                ox + dx * spread,
+                oy + dy * spread,
+                w * scale,
+                h * scale
+              );
+            }
+          }
+          lctx.globalAlpha = 1;
+        }
+
+        if (t < 1) {
+          dilutionRaf = requestAnimationFrame(animateWaterDilution);
+        } else {
+          dilutionRaf = 0;
+          // Pure white cotton paper holds for a calm beat before returning to Atelier
+          lctx.clearRect(0, 0, w, h);
+          lctx.drawImage(paperCanvas, 0, 0);
+          finishTimer = setTimeout(exitJourney, 320);
+        }
+      };
+
+      dilutionRaf = requestAnimationFrame(animateWaterDilution);
     });
   }
 }

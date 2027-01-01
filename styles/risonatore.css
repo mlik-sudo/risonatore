@@ -5592,8 +5592,10 @@ body.bassin-fullscreen-active .tab-bar {
 
 .look-reflection-panel.is-fading-out,
 .look-topbar.is-fading-out {
-  opacity: 0;
+  animation: none !important;
+  opacity: 0 !important;
   pointer-events: none;
+  transition: opacity 380ms ease;
 }
 
 .look-question-label {
@@ -5746,6 +5748,211 @@ body.bassin-fullscreen-active .tab-bar {
   font-size: 13px;
   color: #274852;
   line-height: 1.4;
+}
+
+/* ============================================================================
+   V2.18 — ATELIER INTÉRIEUR : « DÉCHARGE SANS FORME » (PLEIN ÉCRAN MULTI-TOUCH)
+   (Strictement scoped à .atelier-practice-switch & .is-decharge-studio)
+   ============================================================================ */
+#view-miroir .atelier-practice-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(204, 224, 230, 0.48);
+  border: 1px solid rgba(13, 69, 80, 0.08);
+}
+
+#view-miroir .atelier-practice-pill {
+  min-height: 32px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #365660;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+}
+
+#view-miroir .atelier-practice-pill.is-active {
+  background: #FFFFFF;
+  color: #123D47;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(13, 69, 80, 0.10);
+}
+
+body.decharge-lock-scroll {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.fullscreen-overlay.is-decharge-studio {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: 100vw;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: calc(4px + env(safe-area-inset-top, 0px)) calc(4px + env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) calc(4px + env(safe-area-inset-left, 0px));
+  background: #E8F0F2;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.decharge-paper-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(186, 176, 158, 0.45);
+  background: #FCFBF7;
+  box-shadow: 0 6px 22px rgba(10, 42, 52, 0.10);
+}
+
+.decharge-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: crosshair;
+}
+
+.decharge-opening-prompt {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: rgba(45, 76, 86, 0.72);
+  pointer-events: none;
+  transition: opacity 420ms var(--ease-out);
+}
+
+.decharge-opening-prompt.is-hidden {
+  opacity: 0;
+}
+
+.decharge-floating-top {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 220ms ease;
+}
+
+.fullscreen-overlay.is-decharge-studio.is-painting .decharge-floating-top {
+  opacity: 0.22;
+}
+
+.decharge-pill-btn {
+  pointer-events: auto;
+  min-height: 34px !important;
+  min-width: 0 !important;
+  padding: 0 13px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  white-space: nowrap;
+  background: rgba(251, 254, 254, 0.84) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(13, 69, 80, 0.14) !important;
+  color: #163E48 !important;
+  box-shadow: 0 2px 10px rgba(10, 42, 52, 0.08);
+}
+
+.decharge-pill-btn.decharge-finish-btn {
+  background: rgba(13, 69, 80, 0.90) !important;
+  border-color: rgba(13, 69, 80, 0.90) !important;
+  color: #FFFFFF !important;
+}
+
+.decharge-color-dock {
+  position: fixed;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100vw - 24px), 346px);
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: rgba(251, 254, 254, 0.80);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(13, 69, 80, 0.12);
+  box-shadow: 0 4px 16px rgba(10, 42, 52, 0.10);
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  justify-items: center;
+  z-index: 4;
+  transition: opacity 240ms ease, transform 240ms ease;
+}
+
+.fullscreen-overlay.is-decharge-studio.is-painting .decharge-color-dock {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(8px);
+}
+
+.decharge-swatch {
+  width: 30px;
+  height: 30px;
+  max-width: 100%;
+  padding: 2.5px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(13, 69, 80, 0.14);
+  background: linear-gradient(145deg, #FFFFFF 0%, #EEF3F5 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+}
+
+.decharge-swatch.is-selected {
+  transform: scale(1.12);
+  border-color: #123D47;
+  box-shadow: 0 0 0 2px rgba(18, 61, 71, 0.24);
+}
+
+/* Portrait Décharge look canvas fits cleanly in Regarder stage */
+.look-artwork-img.is-decharge-artwork {
+  aspect-ratio: auto;
+  max-height: 54dvh;
+  max-width: min(100%, 340px);
+}
+
+.fullscreen-overlay.is-look-silent .look-artwork-img.is-decharge-artwork {
+  max-height: 86dvh;
+  max-width: min(94vw, 420px);
 }
 
 @media (prefers-reduced-transparency: reduce) {

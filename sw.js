@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.17-gouttes-fierte-estompe';
+const CACHE_NAME = 'risonatore-v2.18-decharge-sans-forme';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -35,6 +35,7 @@ const CORE_ASSETS = [
   './src/ui/icons.js',
   './src/ui/bassinView.js',
   './src/ui/mandalaEngine.js',
+  './src/ui/dechargeEngine.js',
   './src/ui/mirrorPractices.js',
   './src/ui/miroirView.js',
   './src/ui/app.js'

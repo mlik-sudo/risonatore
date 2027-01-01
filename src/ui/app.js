@@ -80,6 +80,7 @@ const state = {
   emotionDrops: [],
   mirrorDrawings: [],
   mirrorSubTab: 'toile', // 'toile' | 'atelier' | 'galerie'
+  atelierPractice: 'mandala', // 'mandala' | 'decharge'
   mirrorLayout: 'frise',
   mirrorShowRetroTime: false,
   mirrorCustomMin: null,
@@ -175,7 +176,7 @@ async function init() {
       window.location.reload();
     });
     navigator.serviceWorker
-      .register('./sw.js?v=2.17')
+      .register('./sw.js?v=2.18')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

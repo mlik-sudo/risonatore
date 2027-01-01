@@ -16,6 +16,7 @@ import {
   renderAtelierSection,
   renderGalerieSection,
   openMandalaJourney,
+  openDechargeJourney,
   openSavedDrawingViewer
 } from './mirrorPractices.js';
 import { escapeHtml } from './icons.js';
@@ -155,12 +156,20 @@ export function renderMiroirView(
     const host = container.querySelector('#mirrorAtelierHost');
     if (host) {
       renderAtelierSection(host, drops, {
-        onStartMandala: (selectedMoment) => {
-          openMandalaJourney(selectedMoment, {
-            onKeepDrawing: async (payload) => {
-              await onSaveDrawing?.(payload);
-            }
-          });
+        activePractice: state.atelierPractice || 'mandala',
+        onSelectPractice: (nextPractice) => {
+          state.atelierPractice = nextPractice;
+          rerender();
+        },
+        onStartPractice: (practiceId, selectedMoment) => {
+          const onKeepDrawing = async (payload) => {
+            await onSaveDrawing?.(payload);
+          };
+          if (practiceId === 'decharge') {
+            openDechargeJourney(selectedMoment, { onKeepDrawing });
+          } else {
+            openMandalaJourney(selectedMoment, { onKeepDrawing });
+          }
         }
       });
     }
