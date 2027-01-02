@@ -1,4 +1,4 @@
-const CACHE_NAME = 'risonatore-v2.18-decharge-sans-forme';
+const CACHE_NAME = 'risonatore-v2.19-decharge-fluide';
 const CORE_ASSETS = [
   './',
   './index.html',

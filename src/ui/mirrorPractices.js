@@ -559,6 +559,7 @@ export function openDechargeJourney(selectedMoment, { onKeepDrawing, onExit }) {
   const canvasW = vw <= vh ? 900 : Math.min(1500, Math.round(900 * (vw / vh)));
   const canvasH = vw <= vh ? Math.min(1760, Math.max(1100, Math.round(900 * (vh / vw)))) : 900;
 
+  const savedScrollY = window.scrollY || 0;
   let engine = null;
   let lookTimer = null;
   let dilutionRaf = 0;
@@ -566,6 +567,33 @@ export function openDechargeJourney(selectedMoment, { onKeepDrawing, onExit }) {
   let hideBarTimer = null;
 
   const preventGesture = (e) => e.preventDefault();
+  const preventMultiTouchZoom = (e) => {
+    // Block ANY 2+ finger Safari pinch-zoom across the entire document while Décharge is open
+    if (e.touches && e.touches.length > 1) {
+      e.preventDefault();
+    }
+  };
+  const preventOverlayScroll = (e) => {
+    // Allow normal touch/caret inside the optional reflection textarea, block all other scroll/zoom gestures
+    if (e.target && e.target.closest?.('#lookNoteInput')) return;
+    e.preventDefault();
+  };
+
+  const restoreViewportScale = () => {
+    try {
+      document.activeElement?.blur?.();
+      window.scrollTo({ top: savedScrollY, left: 0, behavior: 'instant' });
+    } catch {
+      window.scrollTo(0, savedScrollY);
+    }
+    const vpMeta = document.querySelector('meta[name="viewport"]');
+    if (vpMeta && window.visualViewport && window.visualViewport.scale > 1.01) {
+      vpMeta.setAttribute(
+        'content',
+        'width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover'
+      );
+    }
+  };
 
   const cleanup = () => {
     clearTimeout(lookTimer);
@@ -576,12 +604,17 @@ export function openDechargeJourney(selectedMoment, { onKeepDrawing, onExit }) {
       dilutionRaf = 0;
     }
     document.removeEventListener('keydown', onKeyDown, true);
-    document.removeEventListener('gesturestart', preventGesture);
-    document.removeEventListener('gesturechange', preventGesture);
-    document.removeEventListener('gestureend', preventGesture);
+    document.removeEventListener('gesturestart', preventGesture, true);
+    document.removeEventListener('gesturechange', preventGesture, true);
+    document.removeEventListener('gestureend', preventGesture, true);
+    document.removeEventListener('touchstart', preventMultiTouchZoom, true);
+    document.removeEventListener('touchmove', preventMultiTouchZoom, true);
+    overlay.removeEventListener('touchmove', preventOverlayScroll);
+    document.documentElement.classList.remove('decharge-lock-scroll');
     document.body.classList.remove('decharge-lock-scroll');
     engine?.destroy();
     engine = null;
+    restoreViewportScale();
   };
 
   const exitJourney = () => {
@@ -600,9 +633,13 @@ export function openDechargeJourney(selectedMoment, { onKeepDrawing, onExit }) {
   };
 
   document.addEventListener('keydown', onKeyDown, true);
-  document.addEventListener('gesturestart', preventGesture, { passive: false });
-  document.addEventListener('gesturechange', preventGesture, { passive: false });
-  document.addEventListener('gestureend', preventGesture, { passive: false });
+  document.addEventListener('gesturestart', preventGesture, { passive: false, capture: true });
+  document.addEventListener('gesturechange', preventGesture, { passive: false, capture: true });
+  document.addEventListener('gestureend', preventGesture, { passive: false, capture: true });
+  document.addEventListener('touchstart', preventMultiTouchZoom, { passive: false, capture: true });
+  document.addEventListener('touchmove', preventMultiTouchZoom, { passive: false, capture: true });
+  overlay.addEventListener('touchmove', preventOverlayScroll, { passive: false });
+  document.documentElement.classList.add('decharge-lock-scroll');
   document.body.classList.add('decharge-lock-scroll');
 
   overlay.hidden = false;
@@ -729,7 +766,7 @@ export function openDechargeJourney(selectedMoment, { onKeepDrawing, onExit }) {
       </div>
 
       <div class="look-artwork-stage" id="lookArtworkStage">
-        <canvas id="dechargeLookCanvas" class="look-artwork-img is-decharge-artwork" width="${w}" height="${h}" aria-label="Décharge sans forme terminée"></canvas>
+        <canvas id="dechargeLookCanvas" class="look-artwork-img is-decharge-artwork" width="${w}" height="${h}" style="aspect-ratio:${w}/${h}" aria-label="Décharge sans forme terminée"></canvas>
       </div>
 
       <div class="look-reflection-panel" id="lookReflectionPanel" hidden>

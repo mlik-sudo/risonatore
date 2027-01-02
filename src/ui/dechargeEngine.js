@@ -1,25 +1,27 @@
 // ============================================================================
-// RISONATORE — Moteur « Décharge sans forme » (Multi-touch, réactif au geste)
+// RISONATORE — Moteur « Décharge sans forme » (v2.19)
 // - Aucun guide, aucun cercle, aucune symétrie : pure feuille papier coton.
-// - Lent : trait fin et dense.
-// - Rapide : trait large, pigment plus sec (grain apparent), éclaboussures
-//   projetées dans la direction du mouvement.
-// - Doigt immobile : une flaque aquarelle s'étend tant qu'on appuie.
+// - Passage CONTINU et progressif du trait lent au trait rapide (un seul
+//   pinceau aquarelle unifié à 24 poils persistants — zéro « boudin » collé).
+// - Lent : trait fin, fluide et translucide au pigment dense.
+// - Rapide : longues traînées continues de poils de pinceau mouillé (sans
+//   grain d'éponge) + éclaboussures fines projetées dans le sens du mouvement.
+// - Doigt immobile : flaque aquarelle organique qui s'étend tant qu'on appuie.
 // - Multi-touch natif : plusieurs doigts peignent simultanément.
-// - Couleurs superposées toujours lumineuses, jamais grises ni noires (O(1) 60 FPS).
-// - Supporte la dilution dans l'eau sur 3 s jusqu'au papier blanc (Laisser partir).
+// - Mélange optique HSL sur l'arc chromatique le plus court : deux couleurs
+//   complémentaires (ex. vert Fluidité × rose Fierté) restent toujours
+//   lumineuses et colorées, JAMAIS grises ni noires.
 // ============================================================================
 
 import {
   getCottonPaperCanvas,
-  getCottonToothMask,
   hexToRgb,
   liftRgb,
   enrichPigmentRgb,
   mulberry32
 } from '../viz/watercolorBrush.js';
 
-const dryToothCache = new Map();
+const toothLutCache = new Map();
 
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -27,30 +29,23 @@ function smoothstep(edge0, edge1, x) {
 }
 
 /**
- * Generates a high-contrast cold-press dry-brush tooth mask where paper valleys
- * catch pigment and raised cotton ridges stay cleanly unpainted during fast sweeps.
+ * Generates a subtle, fine cold-press cotton fiber LUT (0.82..1.00) so wet brush
+ * strokes retain authentic watercolor paper texture WITHOUT any sponge/stipple holes!
  */
-function getDryBrushToothMask(w, h) {
+function getFineCottonToothLUT(w, h) {
   const key = `${w}x${h}`;
-  if (dryToothCache.has(key)) return dryToothCache.get(key);
+  if (toothLutCache.has(key)) return toothLutCache.get(key);
 
-  const TS = 360;
-  const tile = document.createElement('canvas');
-  tile.width = TS;
-  tile.height = TS;
-  const tctx = tile.getContext('2d');
-  const img = tctx.createImageData(TS, TS);
-  const data = img.data;
-  const rng = mulberry32(441907);
-
+  const TS = 256;
+  const tile = new Float32Array(TS * TS);
+  const rng = mulberry32(719231);
   const makeGrid = (gw) => {
     const arr = new Float32Array(gw * gw);
     for (let i = 0; i < arr.length; i++) arr[i] = rng();
     return arr;
   };
   const g1 = makeGrid(24);
-  const g2 = makeGrid(60);
-
+  const g2 = makeGrid(64);
   const sample = (grid, gw, u, v) => {
     const gx = u * gw;
     const gy = v * gw;
@@ -69,27 +64,22 @@ function getDryBrushToothMask(w, h) {
     const v = y / TS;
     for (let x = 0; x < TS; x++) {
       const u = x / TS;
-      const n = sample(g1, 24, u, v) * 0.42 + sample(g2, 60, u, v) * 0.38 + rng() * 0.20;
-      // Organic cold-press dry-brush tooth: cotton ridges stay white, valleys catch pigment
-      const shaped = n < 0.38 ? 0 : Math.min(1, (n - 0.38) / 0.44);
-      const idx = (y * TS + x) * 4;
-      data[idx] = 255;
-      data[idx + 1] = 255;
-      data[idx + 2] = 255;
-      data[idx + 3] = Math.round(shaped * 255);
+      const n = sample(g1, 24, u, v) * 0.45 + sample(g2, 64, u, v) * 0.40 + rng() * 0.15;
+      // Subtle cotton sheen: keeps wet streaks silky and continuous, never blotchy sponge!
+      tile[y * TS + x] = 0.84 + n * 0.16;
     }
   }
-  tctx.putImageData(img, 0, 0);
 
-  const full = document.createElement('canvas');
-  full.width = w;
-  full.height = h;
-  const fctx = full.getContext('2d');
-  fctx.fillStyle = fctx.createPattern(tile, 'repeat');
-  fctx.fillRect(0, 0, w, h);
-
-  dryToothCache.set(key, full);
-  return full;
+  const lut = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const ty = (y & 255) * TS;
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      lut[row + x] = tile[ty + (x & 255)];
+    }
+  }
+  toothLutCache.set(key, lut);
+  return lut;
 }
 
 function makeOffscreen(w, h) {
@@ -97,6 +87,55 @@ function makeOffscreen(w, h) {
   c.width = w;
   c.height = h;
   return c;
+}
+
+// Fast inline RGB <-> HSL helpers (normalized [0, 1]) for zero-gray polar watercolor mixing
+function rgbToHsl(r255, g255, b255, out) {
+  const r = r255 / 255;
+  const g = g255 / 255;
+  const b = b255 / 255;
+  const max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+  const min = r < g ? (r < b ? r : b) : (g < b ? g : b);
+  const l = (max + min) * 0.5;
+  const d = max - min;
+  if (d < 0.0001) {
+    out[0] = 0;
+    out[1] = 0;
+    out[2] = l;
+    return;
+  }
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  out[0] = h / 6;
+  out[1] = s;
+  out[2] = l;
+}
+
+function hue2rgb(p, q, t) {
+  if (t < 0) t += 1;
+  if (t > 1) t -= 1;
+  if (t < 1 / 6) return p + (q - p) * 6 * t;
+  if (t < 1 / 2) return q;
+  if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+  return p;
+}
+
+function hslToRgb(h, s, l, out) {
+  if (s < 0.0001) {
+    const v = Math.round(l * 255);
+    out[0] = v;
+    out[1] = v;
+    out[2] = v;
+    return;
+  }
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  out[0] = Math.round(hue2rgb(p, q, h + 1 / 3) * 255);
+  out[1] = Math.round(hue2rgb(p, q, h) * 255);
+  out[2] = Math.round(hue2rgb(p, q, h - 1 / 3) * 255);
 }
 
 function traceOrganicBlob(ctx, cx, cy, rx, ry, rot, rng) {
@@ -132,9 +171,11 @@ function traceOrganicBlob(ctx, cx, cy, rx, ry, rot, rng) {
   ctx.closePath();
 }
 
+const BRISTLE_COUNT = 28;
+
 /**
- * Multi-touch, gesture-reactive watercolor engine for « Décharge sans forme ».
- * O(1) incremental rendering onto a persistent pigment canvas so even 100+ strokes stay 60 FPS!
+ * Multi-touch, gesture-reactive wet-watercolor engine for « Décharge sans forme ».
+ * Single unified persistent-bristle brush + polar HSL shortest-arc pigment mixing.
  */
 export class DechargeStudioEngine {
   constructor(displayCanvas, { color = '#3E8FAE', onFirstMark = null, onActivityChange = null } = {}) {
@@ -147,18 +188,21 @@ export class DechargeStudioEngine {
     this.onActivityChange = onActivityChange;
 
     this.paperCanvas = getCottonPaperCanvas(this.w, this.h, 20270101);
-    this.toothCanvas = getCottonToothMask(this.w, this.h);
-    this.dryToothCanvas = getDryBrushToothMask(this.w, this.h);
+    this.toothLUT = getFineCottonToothLUT(this.w, this.h);
 
-    // Persistent pigment layer (strictly separated from paper so 3s water dilution dissolves cleanly to pure white paper!)
+    // RAM-backed pigment layer (zero GPU->CPU readback stall for instant polar-HSL overlap mixing!)
     this.pigmentCanvas = makeOffscreen(this.w, this.h);
-    this.pigmentCtx = this.pigmentCanvas.getContext('2d');
+    this.pigmentCtx = this.pigmentCanvas.getContext('2d', { willReadFrequently: true });
 
-    // Tiny reusable scratch buffers for O(1) local dab compositing (never scans full 900x1600 unnecessarily!)
-    this.stampCanvas = makeOffscreen(260, 260);
-    this.stampCtx = this.stampCanvas.getContext('2d');
-    this.chromaCanvas = makeOffscreen(260, 260);
-    this.chromaCtx = this.chromaCanvas.getContext('2d');
+    // Reusable local scratch buffer for O(1) per-segment bristle rasterization
+    this.stampSizeMax = 280;
+    this.stampCanvas = makeOffscreen(this.stampSizeMax, this.stampSizeMax);
+    this.stampCtx = this.stampCanvas.getContext('2d', { willReadFrequently: true });
+
+    // Reusable 3-float scratch arrays (zero GC pressure during painting)
+    this._hslDst = new Float32Array(3);
+    this._hslSrc = new Float32Array(3);
+    this._rgbOut = new Uint8ClampedArray(3);
 
     this.pointers = new Map(); // pointerId -> PointerState
     this.hasMarked = false;
@@ -178,226 +222,346 @@ export class DechargeStudioEngine {
   }
 
   /**
-   * Composites a small local textured stamp (centered at cx, cy in canvas space)
-   * onto `pigmentCanvas` while keeping heavy overlaps vivid, luminous, and NEVER gray or black!
+   * Composites the local scratch buffer `(0, 0, sw, sh)` onto `pigmentCanvas` at `(dx, dy)`
+   * using optical polar-HSL shortest-arc watercolor mixing whenever two distinct pigments cross.
+   * Guarantees Green (Fluidité) x Pink (Fierté) and every other pair stay vibrantly colored, NEVER gray!
    */
-  compositeLocalStamp(cx, cy, stampSize, colorHex, { sourceAlpha = 0.52, multiplyAlpha = 0.16, satAlpha = 0.34 } = {}) {
-    const half = Math.ceil(stampSize * 0.5);
-    const dx = Math.round(cx - half);
-    const dy = Math.round(cy - half);
-    const sw = Math.min(this.stampCanvas.width, stampSize);
-    const sh = Math.min(this.stampCanvas.height, stampSize);
-    const pctx = this.pigmentCtx;
+  blendStampPolarHSL(dx, dy, sw, sh, { opacity = 0.72, maxAlpha = 0.86, selfGain = 0.56 } = {}) {
+    const x0 = Math.max(0, dx);
+    const y0 = Math.max(0, dy);
+    const x1 = Math.min(this.w, dx + sw);
+    const y1 = Math.min(this.h, dy + sh);
+    const cw = x1 - x0;
+    const ch = y1 - y0;
+    if (cw <= 0 || ch <= 0) return;
 
-    // 1. Apply cold-press paper tooth aligned to canvas coordinates (so grain stays anchored to paper!)
-    const sctx = this.stampCtx;
-    sctx.save();
-    sctx.globalCompositeOperation = 'destination-in';
-    sctx.globalAlpha = 1;
-    sctx.drawImage(this.toothCanvas, Math.max(0, dx), Math.max(0, dy), sw, sh, Math.max(0, -dx), Math.max(0, -dy), sw, sh);
-    sctx.restore();
+    const sx0 = x0 - dx;
+    const sy0 = y0 - dy;
+    const stampData = this.stampCtx.getImageData(sx0, sy0, cw, ch).data;
+    const pigImg = this.pigmentCtx.getImageData(x0, y0, cw, ch);
+    const pigData = pigImg.data;
+    const toothLUT = this.toothLUT;
+    const fullW = this.w;
 
-    // 2. Wet-on-wet subtle bleed into existing touching paint (source-atop, zero halo on white paper!)
-    pctx.save();
-    pctx.globalCompositeOperation = 'source-atop';
-    pctx.globalAlpha = Math.min(0.18, sourceAlpha * 0.28);
-    pctx.drawImage(this.stampCanvas, 0, 0, sw, sh, dx + 3, dy, sw, sh);
-    pctx.drawImage(this.stampCanvas, 0, 0, sw, sh, dx - 3, dy, sw, sh);
-    pctx.drawImage(this.stampCanvas, 0, 0, sw, sh, dx, dy + 3, sw, sh);
-    pctx.drawImage(this.stampCanvas, 0, 0, sw, sh, dx, dy - 3, sw, sh);
+    const hslDst = this._hslDst;
+    const hslSrc = this._hslSrc;
+    const rgbOut = this._rgbOut;
 
-    // 3. Luminous watercolor body (replaces channel energy so 50 overlapping strokes stay bright & colorful!)
-    pctx.globalCompositeOperation = 'source-over';
-    pctx.globalAlpha = sourceAlpha;
-    pctx.drawImage(this.stampCanvas, 0, 0, sw, sh, dx, dy, sw, sh);
+    for (let py = 0; py < ch; py++) {
+      const worldRow = (y0 + py) * fullW + x0;
+      const localRow = py * cw;
+      for (let px = 0; px < cw; px++) {
+        const i4 = (localRow + px) * 4;
+        const saRaw = stampData[i4 + 3];
+        if (saRaw < 3) continue;
 
-    // 4. Very gentle lifted multiply (adds subtle jewel depth without EVER browning complementary overlaps!)
-    if (multiplyAlpha > 0.01) {
-      const baseRgb = hexToRgb(colorHex);
-      const vividMix = liftRgb(enrichPigmentRgb(baseRgb), 0.42);
-      const cctx = this.chromaCtx;
-      cctx.clearRect(0, 0, sw, sh);
-      cctx.globalCompositeOperation = 'source-over';
-      cctx.globalAlpha = 1;
-      cctx.drawImage(this.stampCanvas, 0, 0, sw, sh, 0, 0, sw, sh);
-      cctx.globalCompositeOperation = 'source-in';
-      cctx.fillStyle = `rgb(${vividMix.r},${vividMix.g},${vividMix.b})`;
-      cctx.fillRect(0, 0, sw, sh);
+        const tooth = toothLUT[worldRow + px];
+        const srcA = Math.min(maxAlpha, (saRaw / 255) * opacity * tooth);
+        if (srcA < 0.004) continue;
 
-      pctx.globalCompositeOperation = 'multiply';
-      pctx.globalAlpha = multiplyAlpha;
-      pctx.drawImage(this.chromaCanvas, 0, 0, sw, sh, dx, dy, sw, sh);
+        const sr = stampData[i4];
+        const sg = stampData[i4 + 1];
+        const sb = stampData[i4 + 2];
+        const daRaw = pigData[i4 + 3];
+
+        // Case 1: Fresh cotton paper (no underlying pigment -> direct fast copy!)
+        if (daRaw < 3) {
+          pigData[i4] = sr;
+          pigData[i4 + 1] = sg;
+          pigData[i4 + 2] = sb;
+          pigData[i4 + 3] = Math.round(srcA * 255);
+          continue;
+        }
+
+        const da = daRaw / 255;
+        const dr = pigData[i4];
+        const dg = pigData[i4 + 1];
+        const db = pigData[i4 + 2];
+        const diff = Math.abs(sr - dr) + Math.abs(sg - dg) + Math.abs(sb - db);
+
+        // Case 2A: Same pigment layering on itself -> luminous watercolor glaze without opaque boudin look
+        if (diff < 26) {
+          const outA = Math.min(maxAlpha, da + srcA * (1 - da) * selfGain);
+          const blend = 0.28;
+          pigData[i4] = Math.round(dr + (sr - dr) * blend);
+          pigData[i4 + 1] = Math.round(dg + (sg - dg) * blend);
+          pigData[i4 + 2] = Math.round(db + (sb - db) * blend);
+          pigData[i4 + 3] = Math.round(outA * 255);
+          continue;
+        }
+
+        // Case 2B: Two distinct pigments crossing -> polar HSL shortest-arc mixing (ZERO gray ever!)
+        rgbToHsl(dr, dg, db, hslDst);
+        rgbToHsl(sr, sg, sb, hslSrc);
+
+        const w = Math.min(0.76, (srcA * 0.94) / (da * 0.72 + srcA * 0.94));
+        let deltaH = hslSrc[0] - hslDst[0];
+        if (deltaH > 0.5) deltaH -= 1;
+        else if (deltaH < -0.5) deltaH += 1;
+
+        const outH = (hslDst[0] + deltaH * w + 1) % 1;
+        // Preserve vibrant jewel chroma even across exact complementary pairs (e.g. Green x Pink -> Teal/Iris/Orchid!)
+        const avgS = hslDst[1] * (1 - w) + hslSrc[1] * w;
+        const outS = Math.min(0.92, Math.max(0.56, avgS * 1.08));
+        // Gentle luminous watercolor glaze depth (never darkens to black mud!)
+        const avgL = hslDst[2] * (1 - w) + hslSrc[2] * w;
+        const outL = Math.max(0.42, Math.min(0.74, avgL - 0.025));
+
+        hslToRgb(outH, outS, outL, rgbOut);
+        const outA = Math.min(0.90, da + srcA * (1 - da * 0.52));
+
+        pigData[i4] = rgbOut[0];
+        pigData[i4 + 1] = rgbOut[1];
+        pigData[i4 + 2] = rgbOut[2];
+        pigData[i4 + 3] = Math.round(outA * 255);
+      }
     }
 
-    // 5. Chroma-preserving saturation restore so overlapping complementary colors NEVER turn muddy gray or brown!
-    if (satAlpha > 0.01) {
-      const pureRgb = enrichPigmentRgb(hexToRgb(colorHex));
-      const cctx = this.chromaCtx;
-      cctx.clearRect(0, 0, sw, sh);
-      cctx.globalCompositeOperation = 'source-over';
-      cctx.globalAlpha = 1;
-      cctx.drawImage(this.stampCanvas, 0, 0, sw, sh, 0, 0, sw, sh);
-      cctx.globalCompositeOperation = 'source-in';
-      cctx.fillStyle = `rgb(${pureRgb.r},${pureRgb.g},${pureRgb.b})`;
-      cctx.fillRect(0, 0, sw, sh);
-
-      pctx.globalCompositeOperation = 'saturation';
-      pctx.globalAlpha = satAlpha;
-      pctx.drawImage(this.chromaCanvas, 0, 0, sw, sh, dx, dy, sw, sh);
-    }
-    pctx.restore();
+    this.pigmentCtx.putImageData(pigImg, x0, y0);
   }
 
   /**
-   * Slow gesture: fine, dense, richly pigmented watercolor mark.
+   * Builds 28 persistent wet watercolor hairs grouped into natural wet tufts.
+   * Real wet squirrel-hair brushes clump into organic flowing ribbons with delicate
+   * fine edge filaments — NEVER evenly spaced comb/rake lines!
    */
-  paintSlowDenseDab(x, y, radius, angle, colorHex) {
-    this.seedCounter += 29;
-    const rng = mulberry32(this.seedCounter);
-    const size = Math.min(240, Math.max(36, Math.ceil(radius * 3.4)));
-    const half = size * 0.5;
-    const sctx = this.stampCtx;
-    sctx.clearRect(0, 0, size, size);
-
-    const baseRgb = hexToRgb(colorHex);
-    const richRgb = enrichPigmentRgb(baseRgb);
-    const softRgb = liftRgb(baseRgb, 0.14);
-
-    sctx.save();
-    traceOrganicBlob(sctx, half, half, radius * 1.12, radius * 0.92, angle + (rng() - 0.5) * 0.4, rng);
-    const g = sctx.createRadialGradient(half, half, radius * 0.12, half, half, radius * 1.25);
-    g.addColorStop(0, `rgba(${richRgb.r},${richRgb.g},${richRgb.b},0.90)`);
-    g.addColorStop(0.75, `rgba(${baseRgb.r},${baseRgb.g},${baseRgb.b},0.84)`);
-    g.addColorStop(1, `rgba(${softRgb.r},${softRgb.g},${softRgb.b},0.42)`);
-    sctx.fillStyle = g;
-    sctx.fill();
-    sctx.restore();
-
-    this.compositeLocalStamp(x, y, size, colorHex, {
-      sourceAlpha: 0.66,
-      multiplyAlpha: 0.07,
-      satAlpha: 0.48
-    });
+  createPersistentBristles(x, y, rng) {
+    // 6 organic wet-hair tuft centers across [-0.94, +0.94]
+    const tuftCenters = [-0.84, -0.52, -0.18, 0.14, 0.48, 0.82].map((c) => c + (rng() - 0.5) * 0.12);
+    const bristles = [];
+    for (let i = 0; i < BRISTLE_COUNT; i++) {
+      const tuft = tuftCenters[i % tuftCenters.length];
+      const slot = Math.max(-1, Math.min(1, tuft + (rng() - 0.5) * 0.28));
+      const absS = Math.abs(slot);
+      bristles.push({
+        slot,
+        absS,
+        // Wide inner wet ribbons + fine expressive outer filaments
+        widthRatio: (0.78 + rng() * 0.92) * (1 - absS * 0.36),
+        // Very long wavelength (~700..1500 px) -> continuous wet streaks, zero sponge dots!
+        freq: 0.0042 + rng() * 0.0046,
+        phase: rng() * Math.PI * 2,
+        // Natural staggered tail length so strokes feather out smoothly when lifting the finger!
+        tailFactor: 0.35 + rng() * 0.95,
+        shade: rng() < 0.38 ? 1 : (rng() < 0.78 ? 0 : -1),
+        splitBias: 0.18 + absS * 0.62 + rng() * 0.16,
+        prevX: x,
+        prevY: y,
+        initialized: false
+      });
+    }
+    return bristles;
   }
 
   /**
-   * Medium-to-fast gesture: expressive tapered bristle sweep that smoothly blends from
-   * moist brushwork into wide, dry-textured watercolor streaks + directional splatters.
+   * Single unified progressive wet-brush stroke renderer.
+   * Seamless butt-joined persistent wet hair tufts inside a soft watery gradient ribbon:
+   * ZERO segment-joint beads, ZERO comb/rake rigidity, ZERO "boudins"!
    */
-  paintFastDrySweep(p0, p1, radius, speedPxMs, fastMix, vx, vy, colorHex) {
-    this.seedCounter += 53;
-    const rng = mulberry32(this.seedCounter);
-    const angle = Math.atan2(vy, vx);
-    const segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-    const midX = (p0.x + p1.x) * 0.5;
-    const midY = (p0.y + p1.y) * 0.5;
+  paintUnifiedWetSegment(ptr, x, y, nx, ny, dist, speedPxMs, vx, vy, { isTail = false } = {}) {
+    const prevR = ptr.smoothRadius;
+    const prevSpeedNorm = smoothstep(0.16, 2.25, ptr.prevEmaSpeed);
+    const curSpeedNorm = smoothstep(0.16, 2.25, speedPxMs);
 
-    // 1. Expressive multi-bristle watercolor sweep along segment (NO uniform sausage tube!)
-    const size = Math.min(256, Math.max(88, Math.ceil(Math.max(segLen * 1.35, radius * 2.5) + radius * 1.6)));
-    const half = size * 0.5;
+    // Graceful entry taper over first 30px
+    const entryTaper = Math.min(1, 0.42 + (ptr.distTravelled / 30) * 0.58);
+
+    // Smooth continuous width curve:
+    // slow (v=0): ~4.6px fine wet line -> medium (v=0.45): ~17px -> fast (v=1.0): ~40px lush wet sweep!
+    const targetR = isTail ? prevR * 0.72 : (4.6 + Math.pow(curSpeedNorm, 1.16) * 36.5) * entryTaper;
+    ptr.smoothRadius = isTail ? targetR : (ptr.smoothRadius * 0.74 + targetR * 0.26);
+    const curR = ptr.smoothRadius;
+    const avgR = (prevR + curR) * 0.5;
+    const v = (prevSpeedNorm + curSpeedNorm) * 0.5;
+
+    const spreadPrev = prevR * (0.58 + prevSpeedNorm * 0.44);
+    const spreadCur = curR * (0.58 + curSpeedNorm * 0.44);
+    const ux = dist > 0.001 ? (x - ptr.x) / dist : 1;
+    const uy = dist > 0.001 ? (y - ptr.y) / dist : 0;
+
+    let minX = Math.min(ptr.x, x) - avgR * 1.45;
+    let maxX = Math.max(ptr.x, x) + avgR * 1.45;
+    let minY = Math.min(ptr.y, y) - avgR * 1.45;
+    let maxY = Math.max(ptr.y, y) + avgR * 1.45;
+
+    const hairTargets = new Array(BRISTLE_COUNT);
+    for (let i = 0; i < BRISTLE_COUNT; i++) {
+      const b = ptr.bristles[i];
+      const sway = Math.sin(ptr.distTravelled * b.freq * 0.65 + b.phase) * curR * 0.10 * v;
+      // On lift-off tail, each hair glides forward by its own organic staggered distance!
+      const tailExtend = isTail ? dist * b.tailFactor : 0;
+      const hx = (isTail ? ptr.x + ux * tailExtend : x) + nx * (b.slot * spreadCur + sway);
+      const hy = (isTail ? ptr.y + uy * tailExtend : y) + ny * (b.slot * spreadCur + sway);
+      const px0 = b.initialized ? b.prevX : (ptr.x + nx * (b.slot * spreadPrev));
+      const py0 = b.initialized ? b.prevY : (ptr.y + ny * (b.slot * spreadPrev));
+      hairTargets[i] = { px0, py0, hx, hy };
+
+      if (px0 - 14 < minX) minX = px0 - 14;
+      if (px0 + 14 > maxX) maxX = px0 + 14;
+      if (py0 - 14 < minY) minY = py0 - 14;
+      if (py0 + 14 > maxY) maxY = py0 + 14;
+      if (hx - 14 < minX) minX = hx - 14;
+      if (hx + 14 > maxX) maxX = hx + 14;
+      if (hy - 14 < minY) minY = hy - 14;
+      if (hy + 14 > maxY) maxY = hy + 14;
+    }
+
+    const pad = Math.ceil(Math.max(8, avgR * 0.35));
+    const bx = Math.floor(minX - pad);
+    const by = Math.floor(minY - pad);
+    const bw = Math.min(this.stampSizeMax, Math.max(16, Math.ceil(maxX - minX + pad * 2)));
+    const bh = Math.min(this.stampSizeMax, Math.max(16, Math.ceil(maxY - minY + pad * 2)));
+
     const sctx = this.stampCtx;
-    sctx.clearRect(0, 0, size, size);
+    sctx.clearRect(0, 0, bw, bh);
 
-    const baseRgb = hexToRgb(colorHex);
+    const baseRgb = hexToRgb(ptr.color);
     const richRgb = enrichPigmentRgb(baseRgb);
-    const airyRgb = liftRgb(baseRgb, 0.22);
-
-    const dryness = fastMix * Math.max(0.24, Math.min(0.95, (speedPxMs - 1.05) / 2.2));
-    const bristleCount = Math.round(14 + radius * 0.44);
-    const ux = Math.cos(angle);
-    const uy = Math.sin(angle);
-    const nx = -uy;
-    const ny = ux;
-    const sx0 = half + (p0.x - midX);
-    const sy0 = half + (p0.y - midY);
-    const sx1 = half + (p1.x - midX);
-    const sy1 = half + (p1.y - midY);
+    const airyRgb = liftRgb(baseRgb, 0.24);
 
     sctx.save();
-    sctx.lineCap = 'round';
     sctx.lineJoin = 'round';
 
-    // Subtle moist core when transitioning from slow->medium, fading cleanly into pure bristle grain at high speed
-    const veilAlpha = Math.max(0.10, (1 - fastMix) * 0.42 + (1 - dryness) * 0.16);
+    // 1. Miter-joined wet-water ribbon across the brush body (exact previous normal -> current normal: ZERO curve creases!)
+    const veilPeak = isTail ? 0.14 : (0.36 - v * 0.14);
+    const r0 = prevR * (1.02 - prevSpeedNorm * 0.06);
+    const r1 = curR * (1.02 - curSpeedNorm * 0.06);
+    const pNx = ptr.hasPrevNormal ? ptr.prevNx : nx;
+    const pNy = ptr.hasPrevNormal ? ptr.prevNy : ny;
+    const midX = (ptr.x + x) * 0.5 - bx;
+    const midY = (ptr.y + y) * 0.5 - by;
+    const gradR = Math.max(4, avgR * 1.12);
+    const wGrad = sctx.createLinearGradient(
+      midX - nx * gradR,
+      midY - ny * gradR,
+      midX + nx * gradR,
+      midY + ny * gradR
+    );
+    wGrad.addColorStop(0, `rgba(${airyRgb.r},${airyRgb.g},${airyRgb.b},0)`);
+    wGrad.addColorStop(0.18, `rgba(${baseRgb.r},${baseRgb.g},${baseRgb.b},${(veilPeak * 0.85).toFixed(3)})`);
+    wGrad.addColorStop(0.50, `rgba(${airyRgb.r},${airyRgb.g},${airyRgb.b},${veilPeak.toFixed(3)})`);
+    wGrad.addColorStop(0.82, `rgba(${baseRgb.r},${baseRgb.g},${baseRgb.b},${(veilPeak * 0.85).toFixed(3)})`);
+    wGrad.addColorStop(1, `rgba(${airyRgb.r},${airyRgb.g},${airyRgb.b},0)`);
+
+    sctx.fillStyle = wGrad;
     sctx.beginPath();
-    sctx.moveTo(sx0, sy0);
-    sctx.lineTo(sx1, sy1);
-    sctx.strokeStyle = `rgba(${airyRgb.r},${airyRgb.g},${airyRgb.b},${veilAlpha.toFixed(3)})`;
-    sctx.lineWidth = radius * (1.28 - dryness * 0.18);
-    sctx.stroke();
+    sctx.moveTo(ptr.x - bx + pNx * r0, ptr.y - by + pNy * r0);
+    sctx.lineTo(x - bx + nx * r1, y - by + ny * r1);
+    sctx.lineTo(x - bx - nx * r1, y - by - ny * r1);
+    sctx.lineTo(ptr.x - bx - pNx * r0, ptr.y - by - pNy * r0);
+    sctx.closePath();
+    sctx.fill();
 
-    // Individual directional watercolor brush bristles with staggered tips & organic edge breakup
-    for (let b = 0; b < bristleCount; b++) {
-      const frac = (b / Math.max(1, bristleCount - 1)) * 2 - 1;
-      const absF = Math.abs(frac);
-      // Outer bristles skip more frequently at high speed for authentic ragged dry-brush edges!
-      const skipProb = dryness * (0.14 + absF * 0.34);
-      if (rng() < skipProb) continue;
+    // 2. 28 continuous wet-brush tufted bristles (exact endpoint continuity, zero overlap double-hit!)
+    sctx.lineCap = isTail ? 'round' : 'butt';
+    for (let i = 0; i < BRISTLE_COUNT; i++) {
+      const b = ptr.bristles[i];
+      const ht = hairTargets[i];
 
-      const jitter = (rng() - 0.5) * 0.26;
-      const off = (frac + jitter) * radius * (0.94 + absF * 0.14);
-      // Stagger bristle start/end along stroke direction so edges feather dynamically instead of blunt caps!
-      const lead = (rng() - 0.5) * radius * 0.48;
-      const trail = (rng() - 0.5) * radius * 0.48;
-      const bw = Math.max(1.5, radius * (0.075 + rng() * 0.155) * (1 - absF * 0.42));
-      const col = rng() > 0.38 ? richRgb : (rng() > 0.4 ? baseRgb : airyRgb);
-      const a = (0.42 + rng() * 0.36) * (1 - absF * 0.22) * (1 - dryness * 0.14);
+      const wave = 0.5 + 0.5 * Math.sin(ptr.distTravelled * b.freq + b.phase);
+      const dryCut = v * b.splitBias * 0.56;
+      const wetness = Math.max(0, Math.min(1, (wave + (1 - v) * 0.88 - dryCut) / 0.55));
 
-      sctx.beginPath();
-      sctx.moveTo(sx0 + nx * off - ux * trail, sy0 + ny * off - uy * trail);
-      sctx.lineTo(sx1 + nx * off + ux * lead, sy1 + ny * off + uy * lead);
-      sctx.strokeStyle = `rgba(${col.r},${col.g},${col.b},${a.toFixed(3)})`;
-      sctx.lineWidth = bw;
-      sctx.stroke();
+      if (wetness > 0.08) {
+        const hairW = Math.max(
+          1.4,
+          avgR * (0.19 + (1 - v) * 0.12) * b.widthRatio * (0.52 + wetness * 0.58) * (isTail ? 0.65 : 1)
+        );
+        const col = b.shade > 0 ? richRgb : (b.shade === 0 ? baseRgb : airyRgb);
+        const hairAlpha = (0.20 + wetness * 0.34) * (1 - b.absS * 0.22) * (isTail ? 0.68 : 1);
+
+        sctx.beginPath();
+        sctx.moveTo(ht.px0 - bx, ht.py0 - by);
+        sctx.lineTo(ht.hx - bx, ht.hy - by);
+        sctx.strokeStyle = `rgba(${col.r},${col.g},${col.b},${hairAlpha.toFixed(3)})`;
+        sctx.lineWidth = hairW;
+        sctx.stroke();
+      }
+
+      b.prevX = ht.hx;
+      b.prevY = ht.hy;
+      b.initialized = true;
     }
 
-    // Apply organic cold-press dry-brush tooth progressively with speed (smooth transition!)
-    if (dryness > 0.08) {
-      const dx = Math.round(midX - half);
-      const dy = Math.round(midY - half);
-      sctx.globalCompositeOperation = 'destination-in';
-      sctx.globalAlpha = Math.min(0.92, 0.28 + dryness * 0.66);
-      sctx.drawImage(this.dryToothCanvas, Math.max(0, dx), Math.max(0, dy), size, size, Math.max(0, -dx), Math.max(0, -dy), size, size);
+    // 3. Soft watercolor pigment pooling along the outer edges of slow/medium wet strokes
+    if (!isTail && v < 0.65) {
+      const edgeStr = (1 - v / 0.65) * 0.22;
+      const e0 = prevR * 0.80;
+      const e1 = curR * 0.80;
+      sctx.lineCap = 'butt';
+      sctx.strokeStyle = `rgba(${richRgb.r},${richRgb.g},${richRgb.b},${edgeStr.toFixed(3)})`;
+      sctx.lineWidth = Math.max(1.2, avgR * 0.20);
+      sctx.beginPath();
+      sctx.moveTo(ptr.x + pNx * e0 - bx, ptr.y + pNy * e0 - by);
+      sctx.lineTo(x + nx * e1 - bx, y + ny * e1 - by);
+      sctx.moveTo(ptr.x - pNx * e0 - bx, ptr.y - pNy * e0 - by);
+      sctx.lineTo(x - nx * e1 - bx, y - ny * e1 - by);
+      sctx.stroke();
     }
     sctx.restore();
 
-    this.compositeLocalStamp(midX, midY, size, colorHex, {
-      sourceAlpha: 0.62 - dryness * 0.12,
-      multiplyAlpha: 0.055,
-      satAlpha: 0.48
+    ptr.prevNx = nx;
+    ptr.prevNy = ny;
+    ptr.hasPrevNormal = true;
+
+    // Composite onto persistent pigment layer using polar-HSL optical watercolor mixing!
+    this.blendStampPolarHSL(bx, by, bw, bh, {
+      opacity: isTail ? 0.52 : (0.74 - v * 0.08),
+      maxAlpha: 0.84,
+      selfGain: 0.36 + v * 0.12
     });
 
-    // 2. Delicate, organic directional splatters projected forward ONLY on brisk/fast gestures!
-    if (speedPxMs > 1.75 && rng() < 0.62) {
-      const splatterIntensity = Math.min(1, (speedPxMs - 1.70) / 2.1);
-      const dropCount = Math.round(1 + splatterIntensity * 2.6);
-      const pctx = this.pigmentCtx;
-      pctx.save();
-      for (let d = 0; d < dropCount; d++) {
-        // Project fine organic droplets forward along velocity vector (narrow realistic spray cone)
-        const coneAngle = angle + (rng() - 0.5) * 0.62;
-        const reach = radius * (0.90 + rng() * (1.85 + splatterIntensity * 3.8));
-        const tx = p1.x + Math.cos(coneAngle) * reach + (rng() - 0.5) * radius * 0.30;
-        const ty = p1.y + Math.sin(coneAngle) * reach + (rng() - 0.5) * radius * 0.30;
-        if (tx < -10 || tx > this.w + 10 || ty < -10 || ty > this.h + 10) continue;
-
-        // Mostly delicate fine mist specks (1.1..3.4 px), occasionally a soft 4..6 px watercolor droplet
-        const dr = 1.0 + Math.pow(rng(), 2.3) * (3.6 + splatterIntensity * 2.6);
-        const stretch = 1.0 + splatterIntensity * (0.20 + rng() * 0.46);
-        const col = rng() > 0.35 ? richRgb : baseRgb;
-        const alpha = 0.30 + rng() * 0.36;
-
-        pctx.globalCompositeOperation = 'source-over';
-        pctx.fillStyle = `rgba(${col.r},${col.g},${col.b},${alpha.toFixed(3)})`;
-        pctx.save();
-        pctx.translate(tx, ty);
-        pctx.rotate(coneAngle);
-        pctx.beginPath();
-        pctx.ellipse(0, 0, dr * stretch, dr * 0.84, 0, 0, Math.PI * 2);
-        pctx.fill();
-        pctx.restore();
+    // 4. Delicate directional wet splatters projected forward ONLY on brisk/fast gestures!
+    if (!isTail && speedPxMs > 1.72) {
+      this.seedCounter += 53;
+      const rng = mulberry32(this.seedCounter);
+      if (rng() < 0.54) {
+        const intensity = Math.min(1, (speedPxMs - 1.68) / 2.2);
+        const dropCount = Math.round(1 + intensity * 2.3);
+        const angle = Math.atan2(vy, vx);
+        this.paintDirectionalSplatters(x, y, curR, angle, intensity, dropCount, ptr.color, rng);
       }
-      pctx.restore();
+    }
+  }
+
+  /**
+   * Projects fine directional wet watercolor droplets along the movement vector,
+   * composited through polar-HSL mixing so splatters crossing complementary colors stay luminous too!
+   */
+  paintDirectionalSplatters(originX, originY, radius, angle, intensity, dropCount, colorHex, rng) {
+    const baseRgb = hexToRgb(colorHex);
+    const richRgb = enrichPigmentRgb(baseRgb);
+
+    for (let d = 0; d < dropCount; d++) {
+      const coneAngle = angle + (rng() - 0.5) * 0.58;
+      const reach = radius * (0.95 + rng() * (1.85 + intensity * 3.6));
+      const tx = originX + Math.cos(coneAngle) * reach + (rng() - 0.5) * radius * 0.28;
+      const ty = originY + Math.sin(coneAngle) * reach + (rng() - 0.5) * radius * 0.28;
+      if (tx < -8 || tx > this.w + 8 || ty < -8 || ty > this.h + 8) continue;
+
+      const dr = 1.1 + Math.pow(rng(), 2.3) * (3.4 + intensity * 2.4);
+      const stretch = 1.0 + intensity * (0.22 + rng() * 0.45);
+      const box = Math.min(36, Math.max(12, Math.ceil(dr * stretch * 3.2)));
+      const half = box * 0.5;
+      const sctx = this.stampCtx;
+      sctx.clearRect(0, 0, box, box);
+
+      const col = rng() > 0.35 ? richRgb : baseRgb;
+      const alpha = 0.45 + rng() * 0.38;
+      sctx.save();
+      sctx.translate(half, half);
+      sctx.rotate(coneAngle);
+      sctx.fillStyle = `rgba(${col.r},${col.g},${col.b},${alpha.toFixed(3)})`;
+      sctx.beginPath();
+      sctx.ellipse(0, 0, dr * stretch, dr * 0.82, 0, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.restore();
+
+      this.blendStampPolarHSL(Math.round(tx - half), Math.round(ty - half), box, box, {
+        opacity: 0.78,
+        maxAlpha: 0.84,
+        selfGain: 0.45
+      });
     }
   }
 
@@ -408,37 +572,35 @@ export class DechargeStudioEngine {
   growDwellPuddle(ptr, dtSec) {
     ptr.holdSec += dtSec;
     const prevR = ptr.puddleRadius;
-    // Capillary square-root diffusion: grows noticeably and organically as long as finger stays held
-    const targetR = Math.min(126, 14 + Math.sqrt(ptr.holdSec) * 62);
-    if (targetR - prevR < 0.75) return false;
+    const targetR = Math.min(118, 12 + Math.sqrt(ptr.holdSec) * 58);
+    if (targetR - prevR < 0.85) return false;
     ptr.puddleRadius = targetR;
 
-    const size = Math.min(256, Math.max(64, Math.ceil(targetR * 2.45)));
+    const size = Math.min(this.stampSizeMax, Math.max(60, Math.ceil(targetR * 2.42)));
     const half = size * 0.5;
     const sctx = this.stampCtx;
     sctx.clearRect(0, 0, size, size);
 
     const baseRgb = hexToRgb(ptr.color);
-    const airyRgb = liftRgb(baseRgb, 0.20);
+    const airyRgb = liftRgb(baseRgb, 0.22);
     const richRgb = enrichPigmentRgb(baseRgb);
     const rng = mulberry32(ptr.puddleSeed);
 
     sctx.save();
     traceOrganicBlob(sctx, half, half, targetR, targetR * ptr.puddleAspect, ptr.puddleRot, rng);
-    const g = sctx.createRadialGradient(half, half, targetR * 0.12, half, half, targetR * 1.12);
-    // Airy water center -> richer watercolor pigment gathering along the spreading edge!
-    g.addColorStop(0, `rgba(${airyRgb.r},${airyRgb.g},${airyRgb.b},0.22)`);
-    g.addColorStop(0.68, `rgba(${baseRgb.r},${baseRgb.g},${baseRgb.b},0.30)`);
-    g.addColorStop(0.92, `rgba(${richRgb.r},${richRgb.g},${richRgb.b},0.46)`);
-    g.addColorStop(1, `rgba(${airyRgb.r},${airyRgb.g},${airyRgb.b},0.08)`);
+    const g = sctx.createRadialGradient(half, half, targetR * 0.08, half, half, targetR * 1.10);
+    g.addColorStop(0, `rgba(${airyRgb.r},${airyRgb.g},${airyRgb.b},0.20)`);
+    g.addColorStop(0.68, `rgba(${baseRgb.r},${baseRgb.g},${baseRgb.b},0.26)`);
+    g.addColorStop(0.90, `rgba(${richRgb.r},${richRgb.g},${richRgb.b},0.36)`);
+    g.addColorStop(1, `rgba(${airyRgb.r},${airyRgb.g},${airyRgb.b},0.0)`);
     sctx.fillStyle = g;
     sctx.fill();
     sctx.restore();
 
-    this.compositeLocalStamp(ptr.x, ptr.y, size, ptr.color, {
-      sourceAlpha: 0.30,
-      multiplyAlpha: 0.04,
-      satAlpha: 0.38
+    this.blendStampPolarHSL(Math.round(ptr.x - half), Math.round(ptr.y - half), size, size, {
+      opacity: 0.30,
+      maxAlpha: 0.72,
+      selfGain: 0.24
     });
     return true;
   }
@@ -460,23 +622,49 @@ export class DechargeStudioEngine {
       id: pointerId,
       x,
       y,
-      lastX: x,
-      lastY: y,
       lastTs: now,
       lastMoveTs: now,
-      emaSpeed: 0.18,
+      emaSpeed: 0.12,
+      prevEmaSpeed: 0.12,
+      smoothRadius: 4.8,
+      distTravelled: 0,
+      lastUx: 1,
+      lastUy: 0,
+      prevNx: 0,
+      prevNy: 1,
+      hasPrevNormal: false,
       color: this.color,
       holdSec: 0,
-      puddleRadius: 11,
+      puddleRadius: 10,
       puddleSeed: this.seedCounter + 7,
       puddleAspect: 0.88 + rng() * 0.24,
-      puddleRot: rng() * Math.PI * 2
+      puddleRot: rng() * Math.PI * 2,
+      bristles: this.createPersistentBristles(x, y, rng)
     };
     this.pointers.set(pointerId, ptr);
     if (wasIdle) this.onActivityChange?.(true);
 
-    // Initial gentle touch drop under the finger
-    this.paintSlowDenseDab(x, y, 10, rng() * Math.PI * 2, ptr.color);
+    // Delicate translucent initial water touch (NOT a heavy dot!)
+    const size = 28;
+    const half = 14;
+    const sctx = this.stampCtx;
+    sctx.clearRect(0, 0, size, size);
+    const baseRgb = hexToRgb(ptr.color);
+    const airyRgb = liftRgb(baseRgb, 0.18);
+    sctx.save();
+    traceOrganicBlob(sctx, half, half, 5.2, 4.8, rng() * Math.PI * 2, rng);
+    const g = sctx.createRadialGradient(half, half, 0.6, half, half, 6.2);
+    g.addColorStop(0, `rgba(${baseRgb.r},${baseRgb.g},${baseRgb.b},0.55)`);
+    g.addColorStop(1, `rgba(${airyRgb.r},${airyRgb.g},${airyRgb.b},0.12)`);
+    sctx.fillStyle = g;
+    sctx.fill();
+    sctx.restore();
+    this.blendStampPolarHSL(Math.round(x - half), Math.round(y - half), size, size, {
+      opacity: 0.56,
+      maxAlpha: 0.78,
+      selfGain: 0.35
+    });
+
     this.ensureLoop();
   }
 
@@ -491,55 +679,69 @@ export class DechargeStudioEngine {
     if (dist < 2.2) return;
 
     const dt = Math.max(4, now - ptr.lastTs);
-    const instSpeed = dist / dt; // px / ms
-    ptr.emaSpeed = ptr.emaSpeed * 0.62 + instSpeed * 0.38;
-    const speed = ptr.emaSpeed;
-    const angle = Math.atan2(dy, dx);
+    const instSpeed = Math.min(5.0, dist / dt); // px / ms
+    ptr.prevEmaSpeed = ptr.emaSpeed;
+    // Smooth speed EMA so transitions slow <-> fast glide organically without jumps!
+    ptr.emaSpeed = ptr.emaSpeed * 0.72 + instSpeed * 0.28;
 
     // Reset dwell puddle when finger actively moves
     if (dist > 4.5) {
       ptr.lastMoveTs = now;
       ptr.holdSec = 0;
-      ptr.puddleRadius = 11;
+      ptr.puddleRadius = 10;
       ptr.puddleSeed += 37;
     }
 
-    const fastMix = smoothstep(0.95, 1.85, speed);
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const nx = -uy;
+    const ny = ux;
+    ptr.lastUx = ux;
+    ptr.lastUy = uy;
 
-    if (fastMix < 0.14) {
-      // SLOW GESTURE: pure fine, dense, rich pigment stroke (6..11 px, continuous, zero splatters!)
-      const radius = 6.2 + (Math.min(speed, 1.1) / 1.1) * 4.8;
-      const step = Math.max(2.2, radius * 0.32);
-      const count = Math.max(1, Math.ceil(dist / step));
-      for (let i = 1; i <= count; i++) {
-        const t = i / count;
-        this.paintSlowDenseDab(ptr.x + dx * t, ptr.y + dy * t, radius, angle, ptr.color);
-      }
-    } else {
-      // MEDIUM -> FAST GESTURE: continuous transition into wide dry-brush bristle sweeps + directional splatters!
-      const extraFast = Math.max(0, Math.min(1, (speed - 1.85) / 2.2));
-      const radius = 11.5 + fastMix * 17 + extraFast * 28; // smoothly widens up to ~56px on fast flings!
-      const subStep = Math.max(14, radius * 0.56);
-      const count = Math.max(1, Math.ceil(dist / subStep));
-      let prevPt = { x: ptr.x, y: ptr.y };
-      for (let i = 1; i <= count; i++) {
-        const t = i / count;
-        const curPt = { x: ptr.x + dx * t, y: ptr.y + dy * t };
-        this.paintFastDrySweep(prevPt, curPt, radius, speed, fastMix, dx, dy, ptr.color);
-        prevPt = curPt;
-      }
+    // Subdivide very long fast jumps into smooth ~44px sub-segments so bristles stay within local stamp bounds
+    const maxSeg = 48;
+    const steps = Math.max(1, Math.ceil(dist / maxSeg));
+    const sx = ptr.x;
+    const sy = ptr.y;
+
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      const tx = sx + dx * t;
+      const ty = sy + dy * t;
+      const segDist = dist / steps;
+      ptr.distTravelled += segDist;
+      this.paintUnifiedWetSegment(ptr, tx, ty, nx, ny, segDist, ptr.emaSpeed, dx, dy);
+      ptr.x = tx;
+      ptr.y = ty;
+      ptr.prevEmaSpeed = ptr.emaSpeed;
     }
 
-    ptr.lastX = ptr.x;
-    ptr.lastY = ptr.y;
-    ptr.x = x;
-    ptr.y = y;
     ptr.lastTs = now;
     this.ensureLoop();
   }
 
   pointerUp(pointerId) {
-    if (!this.pointers.has(pointerId)) return;
+    const ptr = this.pointers.get(pointerId);
+    if (!ptr) return;
+    // Feathered wet-brush lift-off tail so fast sweeps taper organically instead of ending in a blunt ruler cut!
+    if (ptr.distTravelled > 16 && ptr.smoothRadius > 7) {
+      const tailLen = Math.min(34, ptr.smoothRadius * 0.92);
+      const nx = -ptr.lastUy;
+      const ny = ptr.lastUx;
+      this.paintUnifiedWetSegment(
+        ptr,
+        ptr.x + ptr.lastUx * tailLen,
+        ptr.y + ptr.lastUy * tailLen,
+        nx,
+        ny,
+        tailLen,
+        ptr.emaSpeed * 0.85,
+        ptr.lastUx,
+        ptr.lastUy,
+        { isTail: true }
+      );
+    }
     this.pointers.delete(pointerId);
     if (this.pointers.size === 0) {
       this.onActivityChange?.(false);
@@ -559,8 +761,7 @@ export class DechargeStudioEngine {
       let anyActive = false;
       for (const ptr of this.pointers.values()) {
         anyActive = true;
-        // Stationary finger held >= 105 ms -> expand watercolor puddle continuously!
-        if (now - ptr.lastMoveTs >= 105) {
+        if (now - ptr.lastMoveTs >= 110) {
           this.growDwellPuddle(ptr, dtSec);
         }
       }
@@ -580,10 +781,6 @@ export class DechargeStudioEngine {
     ctx.drawImage(this.pigmentCanvas, 0, 0);
   }
 
-  /**
-   * Exports both the finished composite PNG (for Galerie) and the separated pigment layer
-   * (so « Laisser partir » can dilute the paint in water over 3 seconds back to pure white paper!).
-   */
   exportFinishedArtwork() {
     const out = makeOffscreen(this.w, this.h);
     const octx = out.getContext('2d');
