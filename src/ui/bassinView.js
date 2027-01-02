@@ -216,6 +216,7 @@ function setFullscreen(next) {
   activeBassin?.plein(isFullscreen);
 
   if (isFullscreen) {
+    causticLayer?.stop();
     wakeLock.acquire();
     if (fsExitBar) {
       fsExitBar.hidden = false;
@@ -227,6 +228,9 @@ function setFullscreen(next) {
     wakeLock.release();
     clearTimeout(fsHudTimer);
     if (fsExitBar) fsExitBar.hidden = true;
+    if (latestContext?.state?.activeTab === 'bassin') {
+      causticLayer?.start();
+    }
   }
 }
 
@@ -356,7 +360,7 @@ function ensure3DStageMounted(container) {
     </div>
 
     <div class="liquid-drawer-shell">
-      <canvas id="aquariumCausticBg" class="drawer-caustic-canvas" width="380" height="460" aria-hidden="true"></canvas>
+      <canvas id="aquariumCausticBg" class="drawer-caustic-canvas" width="420" height="620" aria-hidden="true"></canvas>
       <div id="aquariumDataHost"></div>
 
       <div class="bassin-disclosures">

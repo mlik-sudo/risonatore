@@ -5975,3 +5975,205 @@ body.decharge-lock-scroll {
     background: #10323F !important;
   }
 }
+
+/* ============================================================================
+   V2.20 — BASSIN UNIQUEMENT : VRAI « GLASS WATER » (REFLETS DE PISCINE VORONOI)
+   (Strictement scoped à #view-bassin — 0 changement de disposition ni de calcul)
+   ============================================================================ */
+
+/* 1. Eau claire lumineuse (Jour) & bleu nuit profond (Nuit), fondue depuis l'aquarium */
+.app-shell:has(#view-bassin.is-active) .main-content {
+  background: #B4DDE9 !important;
+}
+
+.app-shell:has(#view-bassin.is-active.is-night-water) .main-content {
+  background: #0B2B3C !important;
+}
+
+#view-bassin {
+  background: linear-gradient(180deg, #0A3846 0%, #6FAAC0 30%, #BCE1EC 48%, #A2D3E3 72%, #B4DDE9 100%) !important;
+}
+
+#view-bassin.is-night-water {
+  background: linear-gradient(180deg, #051A24 0%, #0D3346 32%, #0F374A 50%, #0B2B3C 76%, #0B2B3C 100%) !important;
+}
+
+/* Fondu aquatique continu entre le bas de l'aquarium 3D et le haut du panneau */
+#view-bassin .aquarium3d-stage:not(.is-fullscreen)::after {
+  height: 124px;
+  background: linear-gradient(
+    180deg,
+    rgba(180, 221, 234, 0) 0%,
+    rgba(188, 225, 237, 0.34) 40%,
+    rgba(202, 233, 242, 0.78) 74%,
+    rgba(208, 236, 244, 0.96) 100%
+  ) !important;
+}
+
+#view-bassin.is-night-water .aquarium3d-stage:not(.is-fullscreen)::after {
+  background: linear-gradient(
+    180deg,
+    rgba(14, 51, 69, 0) 0%,
+    rgba(14, 51, 69, 0.42) 42%,
+    rgba(15, 53, 72, 0.84) 76%,
+    rgba(15, 54, 73, 0.98) 100%
+  ) !important;
+}
+
+/* Eau claire du panneau (jour) & bleu nuit (nuit) */
+#view-bassin .liquid-drawer-shell {
+  background: linear-gradient(
+    180deg,
+    rgba(214, 238, 245, 0.78) 0%,
+    #B4DDE9 22%,
+    #9CD0E2 54%,
+    #AEDAE7 82%,
+    #B4DDE9 100%
+  ) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56) !important;
+}
+
+#view-bassin.is-night-water .liquid-drawer-shell {
+  background: linear-gradient(
+    180deg,
+    rgba(16, 54, 73, 0.82) 0%,
+    #0E3447 24%,
+    #0A293B 58%,
+    #0B2B3C 100%
+  ) !important;
+  box-shadow: inset 0 1px 0 rgba(168, 228, 248, 0.20) !important;
+}
+
+/* 2. Masque vertical intelligent sur les caustiques :
+   - Adoucis derrière le grand chiffre (haut) et la courbe (lisibilité parfaite)
+   - Bien visibles entre les éléments, à travers les lignes de groupes en verre et jusqu'en bas */
+#view-bassin .drawer-caustic-canvas {
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.22) 0%,
+    rgba(0, 0, 0, 0.42) 14%,
+    rgba(0, 0, 0, 0.62) 30%,
+    rgba(0, 0, 0, 0.98) 46%,
+    rgba(0, 0, 0, 1) 82%,
+    rgba(0, 0, 0, 0.68) 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.22) 0%,
+    rgba(0, 0, 0, 0.42) 14%,
+    rgba(0, 0, 0, 0.62) 30%,
+    rgba(0, 0, 0, 0.98) 46%,
+    rgba(0, 0, 0, 1) 82%,
+    rgba(0, 0, 0, 0.68) 100%
+  );
+}
+
+/* 3. Léger voile d'eau calme derrière les chiffres et la courbe (zéro boîte opaque, contraste maximal) */
+#view-bassin .aquarium-drawer-head {
+  position: relative;
+  border-radius: 16px;
+  padding: 2px 4px;
+  background: radial-gradient(ellipse at 50% 45%, rgba(232, 246, 250, 0.56) 0%, rgba(224, 243, 248, 0.14) 78%, transparent 100%);
+}
+
+#view-bassin.is-night-water .aquarium-drawer-head {
+  background: radial-gradient(ellipse at 50% 45%, rgba(9, 34, 48, 0.52) 0%, rgba(9, 34, 48, 0.12) 78%, transparent 100%);
+}
+
+#view-bassin .liquid-ribbon-svg {
+  border-radius: 14px;
+  background: linear-gradient(
+    180deg,
+    rgba(232, 246, 250, 0.40) 0%,
+    rgba(220, 241, 247, 0.26) 65%,
+    rgba(216, 239, 246, 0.10) 100%
+  );
+}
+
+#view-bassin.is-night-water .liquid-ribbon-svg {
+  background: linear-gradient(
+    180deg,
+    rgba(9, 35, 49, 0.42) 0%,
+    rgba(9, 35, 49, 0.26) 65%,
+    rgba(9, 35, 49, 0.10) 100%
+  );
+}
+
+/* 4. Lignes de groupes & tiroirs en verre aquatique clair laissant passer les reflets (zéro flou par frame) */
+#view-bassin .aquarium-group-row {
+  background: rgba(255, 255, 255, 0.34) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 2px 8px rgba(8, 52, 66, 0.06) !important;
+  color: #052028 !important;
+}
+
+#view-bassin .aquarium-group-row:active,
+#view-bassin .aquarium-group-row.is-selected {
+  background: rgba(255, 255, 255, 0.62) !important;
+  border-color: rgba(13, 69, 80, 0.38) !important;
+}
+
+#view-bassin.is-night-water .aquarium-group-row {
+  background: rgba(14, 48, 66, 0.40) !important;
+  border: 1px solid rgba(158, 224, 246, 0.24) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(196, 240, 255, 0.16),
+    0 2px 8px rgba(2, 16, 24, 0.18) !important;
+  color: #F4FBFC !important;
+}
+
+#view-bassin .bassin-disclosures .liquid-card {
+  background: rgba(255, 255, 255, 0.42) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.80),
+    0 2px 8px rgba(8, 52, 66, 0.05) !important;
+}
+
+#view-bassin.is-night-water .bassin-disclosures .liquid-card {
+  background: rgba(14, 48, 66, 0.44) !important;
+  border: 1px solid rgba(158, 224, 246, 0.24) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+#view-bassin .aquarium-big-count,
+#view-bassin .aquarium-time {
+  color: #052028;
+}
+
+#view-bassin.is-night-water .aquarium-big-count,
+#view-bassin.is-night-water .aquarium-time {
+  color: #F4FBFC;
+}
+
+#view-bassin .aquarium-sub-count {
+  color: #1A4652;
+}
+
+#view-bassin.is-night-water .aquarium-sub-count {
+  color: rgba(214, 238, 246, 0.88);
+}
+
+#view-bassin .aquarium-gauge-track {
+  background: rgba(255, 255, 255, 0.56);
+}
+
+#view-bassin.is-night-water .aquarium-gauge-track {
+  background: rgba(164, 224, 244, 0.18);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  #view-bassin .aquarium-group-row,
+  #view-bassin .bassin-disclosures .liquid-card {
+    background: rgba(246, 252, 253, 0.92) !important;
+  }
+  #view-bassin.is-night-water .aquarium-group-row,
+  #view-bassin.is-night-water .bassin-disclosures .liquid-card {
+    background: rgba(14, 48, 64, 0.92) !important;
+  }
+}
